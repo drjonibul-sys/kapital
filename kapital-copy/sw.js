@@ -1,5 +1,5 @@
 /* Service worker: офлайн-кэш приложения «Капитал». Версия кэша берётся из APP_VER (меняйте при каждом выпуске). */
-const VER='1.4.0';
+const VER='1.5.0';
 const CACHE='kapital-copy-'+VER;
 const FILES=['./','index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
