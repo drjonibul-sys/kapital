@@ -1,0 +1,5 @@
+{"schema":"invest-ops/1.0","instruments":[{"ticker":"RU000A10C6W2","isin":"RU000A10C6W2","name":"Абрау-Дюрсо 002P-01","asset_type":"bond","currency":"RUB","maturity_date":"2027-01-19"}],
+"operations":[
+{"date":"2026-04-05","time":"12:53:51","type":"deposit","currency":"RUB","amount":4000.0,"cash":{"RUB":4000.0},"external_id":"rb2:deposit:2026-04-05T12:53:51:4000.00"},
+{"type":"buy","ticker":"RU000A10C6W2","asset_type":"bond","quantity":4.0,"price":101.35,"price_rub_per_bond":1013.5,"amount":4076.08,"currency":"RUB","fee":2.94,"cash":{"RUB":-4079.02},"date":"2026-04-06","time":"09:35:47","external_id":"rb2:trade:16056024780"},
+{"date":"2026-04-24","time":"13:18:01","type":"coupon","ticker":"RU000A10C6W2","asset_type":"bond","currency":"RUB","net":114.66,"cash":{"RUB":114.66},"external_id":"rb2:cpn:RU000A10C6W2:2026-04-24T13:18:01"}]}
