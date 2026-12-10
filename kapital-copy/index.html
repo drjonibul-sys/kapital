@@ -35,7 +35,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.5.0';
+const APP_VER='1.5.1';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -613,10 +613,15 @@ function opModal(def){
  const t0=def.type||'Пополнение';
  const body=()=>{
   const t=$('#mf [name=type]')?$('#mf [name=type]').value:t0;let h=fld('Операция','type',t,{opts:['Пополнение','Покупка','Дивиденд','Купон']})+fld('Дата','date',today(),{type:'date'});
-  const insOpts=p.ins.map(i=>i.name);
+  let insOpts=p.ins.map(i=>i.name),extra='';
+  if(t=='Купон'){insOpts=p.ins.filter(i=>i.cat==1).map(i=>i.name);if(def.name&&def.type=='Купон'&&!insOpts.includes(def.name)&&p.ins.some(i=>i.name==def.name))insOpts.push(def.name);
+   if(!insOpts.length)extra='<p class="wide" style="color:#b3402f;margin:0;font-size:13px">В портфеле нет облигаций — купон можно внести только по облигации. Сначала добавьте её в «Инструментах».</p>'}
+  else if(t=='Дивиденд'){const all=!!($('#mf [name=all]')&&$('#mf [name=all]').checked);
+   if(!all){insOpts=p.ins.filter(i=>i.cat!=1).map(i=>i.name);if(def.name&&def.type=='Дивиденд'&&!insOpts.includes(def.name)&&p.ins.some(i=>i.name==def.name))insOpts.push(def.name)}
+   extra='<label class="wide" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="all"'+(all?' checked':'')+'> Выбрать вручную из всех инструментов (если нужного нет в списке)</label>'}
   if(t=='Пополнение')h+=fld('Валюта','cur',def.cur||'KZT',{opts:['USD','KZT','RUB']})+fld('Сумма в валюте операции','amt',def.amt||nf(p.goal||0,0),{num:1});
   else if(t=='Покупка')h+=fld('Инструмент','name',insOpts[0]||'',{opts:insOpts})+fld('Количество','qty','1',{num:1})+fld('Цена покупки','price','1',{num:1});
-  else h+=fld('Инструмент','name',def.name||insOpts[0]||'',{opts:insOpts})+fld('Сумма в валюте операции','amt',def.amt||'',{num:1})+fld('Статус','status','Получено',{opts:['Получено','Запланировано']});
+  else h+=extra+fld('Инструмент','name',(def.name&&insOpts.includes(def.name)?def.name:insOpts[0])||'',{opts:insOpts,wide:1})+fld('Сумма в валюте операции','amt',def.amt||'',{num:1})+fld('Статус','status','Получено',{opts:['Получено','Запланировано']});
   h+=fld('Номер операции (при наличии)','ref','',{wide:1});
   const note=t=='Пополнение'?'Пополнение увеличивает свободные средства.':t=='Покупка'?'Покупка списывается из свободных средств. Так можно реинвестировать полученную выплату.':'После получения выплата зачисляется на денежный остаток в валюте бумаги.';
   return fields(h)+'<p class="hint">'+note+'</p>'};
@@ -626,13 +631,14 @@ function opModal(def){
   else if(f.type=='Покупка'){const i=p.ins.find(x=>x.name==f.name);if(!i)return 'Сначала добавьте инструмент.';const q=num(f.qty),pr=num(f.price);if(q<=0||pr<=0)return 'Введите количество и цену.';
    if((p.cash[i.cur]||0)<q*pr-1e-9)return 'Недостаточно свободных средств в '+i.cur+'.';
    Object.assign(o,{type:'Покупка',name:i.name,cur:i.cur,amt:q*pr,qty:q,price:pr});i.price=pr;i.date=d}
-  else{const i=p.ins.find(x=>x.name==f.name);if(!i)return 'Сначала добавьте инструмент.';const a=num(f.amt);if(a<=0)return 'Введите сумму.';
+  else{const i=p.ins.find(x=>x.name==f.name);if(!i)return f.type=='Купон'?'Нет облигации для купона. Сначала добавьте облигацию.':'Сначала добавьте инструмент.';const a=num(f.amt);if(a<=0)return 'Введите сумму.';
    if(f.status=='Запланировано'){p.planned.push({id:uid(),date:d,name:i.name,type:f.type,cur:i.cur,amt:a,basis:'Ручной план'});return ''}
    Object.assign(o,{type:f.type,name:i.name,cur:i.cur,amt:a})}
   p.ops.push(o);effect(p,o,1)
  });
- const swap=()=>{const form=$('#mf');const bd=body();const fl=form.querySelector('.fields'),hn=form.querySelector('.hint');const tmp=document.createElement('div');tmp.innerHTML=bd;fl.replaceWith(tmp.querySelector('.fields'));hn.replaceWith(tmp.querySelector('.hint'));$('#mf [name=type]').addEventListener('change',swap)};
- $('#mf [name=type]').addEventListener('change',swap)}
+ const swap=()=>{const form=$('#mf');const bd=body();const fl=form.querySelector('.fields'),hn=form.querySelector('.hint');const tmp=document.createElement('div');tmp.innerHTML=bd;fl.replaceWith(tmp.querySelector('.fields'));hn.replaceWith(tmp.querySelector('.hint'));wire()};
+ const wire=()=>{$('#mf [name=type]').addEventListener('change',swap);const a=$('#mf [name=all]');if(a)a.addEventListener('change',swap)};
+ wire()}
 function insModal(id){
  const p=P();const i=id?p.ins.find(x=>x.id==id):null;const v=i||{name:'',display:'',full:'',isin:'',market:'',assetType:'',cat:0,cur:'USD',qty:0,cost:0,price:0,yield:'',pay:'',fee:'',maturity:'',risk:'',date:today(),url:''};
  const body=fields(fld('Тикер или название','name',v.name,{wide:1})+fld('Название для отображения','display',v.display)+fld('Полное название','full',v.full)+fld('ISIN','isin',v.isin)+fld('Рынок','market',v.market)+fld('Тип по отчёту','assetType',v.assetType)+
