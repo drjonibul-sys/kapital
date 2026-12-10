@@ -35,7 +35,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.4.0';
+const APP_VER='1.5.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -84,7 +84,15 @@ x:'<path d="M6 6l12 12M18 6 6 18"/>'
 const ic=n=>'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+ICO[n]+'</svg>';
 
 /* ---------- данные ---------- */
-const KEY='kapital-copy-v1';
+let KEY='kapital-copy-v1';
+const UKEY='kapital-copy-users';
+let U;
+try{U=JSON.parse(localStorage.getItem(UKEY))}catch(e){}
+if(!U||!Array.isArray(U.list)||!U.list.length)U={list:[{id:'u0',name:'Основной',key:'kapital-copy-v1'}],cur:'u0'};
+if(!U.list.some(x=>x.id==U.cur))U.cur=U.list[0].id;
+const curU=()=>U.list.find(x=>x.id==U.cur);
+function saveU(){try{localStorage.setItem(UKEY,JSON.stringify(U))}catch(e){}}
+KEY=curU().key;
 const SERIES_P=[16230,16861,16225,16080,16918,16960,16653,17568,18404,17969,17923,18631,18344,17675,18304,18985,18603,18770,19664,19415,18634,18995,19319,18676,18804,19838,19840,19351,19889,20165,19333,19255,20142,20161,19925,20842,21449,20827,20795,21530,21318,20964,21935,22740,22437,22730,23609,23314,22740,23426,23979,23608,24045,25138,25014,24501,24840];
 const SERIES_I=[15100,15100,15100,15100,15100,15100,15900,15900,15900,15900,15900,15900,16700,16700,16700,16700,16700,16700,17500,17500,17500,17500,17500,17500,18300,18300,18300,18300,18300,18300,19100,19100,19100,19100,19100,19100,19900,19900,19900,19900,19900,19900,20700,20700,20700,20700,20700,20700,21500,21500,21500,21500,21500,21500,22300,22300,22420];
 const RATES_TODAY={date:'2026-12-09',KZT_USD:463.09159952,KZT_RUB:5.53005585};
@@ -106,13 +114,27 @@ function base(){return{v:1,cur:'USD',page:0,pi:0,pf:[demo()],loans:[],debts:[],j
 scen:{years:'15',add:'200 000',rate:'500',risk:'Умеренный',dd:'30',share:'40',growth:'5',div:'4',re:'Да'},
 mort:{debt:'11 000 000',apr:'22',n:'180',extra:'200 000',once:'0'},
 conv:{amount:'200 000',from:'KZT',to:'USD'},rates:Object.assign({auto:true},RATES_BUILTIN),saved:null}}
-let S=base();
-try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&o.pf&&o.pf.length)S=Object.assign(base(),o)}}catch(e){}
-if(!S.rates||!(S.rates.KZT_USD>0))S.rates=Object.assign({auto:true},RATES_BUILTIN);
+function loadState(key,fresh){let T=base();
+ try{const raw=localStorage.getItem(key);if(raw){const o=JSON.parse(raw);if(o&&o.pf&&o.pf.length)T=Object.assign(base(),o)}else if(fresh){T.pf=[blank('Основной портфель')]}}catch(e){}
+ if(!T.rates||!(T.rates.KZT_USD>0))T.rates=Object.assign({auto:true},RATES_BUILTIN);
+ if(!Array.isArray(T.hide))T.hide=[];
+ return T}
+let S=loadState(KEY);
 Object.assign(RATES_TODAY,{date:S.rates.date,KZT_USD:S.rates.KZT_USD,KZT_RUB:S.rates.KZT_RUB});
 function save(){S.saved=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const P=()=>S.pf[Math.min(S.pi,S.pf.length-1)];
-(function(){let ch=false;S.pf.forEach(p=>{(p.ops||[]).concat(p.ins||[]).forEach(x=>{if(x.nw&&x.nw!==SESSION){delete x.nw;ch=true}})});if(!Array.isArray(S.hide))S.hide=[];if(ch)save()})();
+function clearNew(){let ch=false;S.pf.forEach(p=>{(p.ops||[]).concat(p.ins||[]).forEach(x=>{if(x.nw&&x.nw!==SESSION){delete x.nw;ch=true}})});if(ch)save()}
+function switchUser(id){const u=U.list.find(x=>x.id==id);if(!u)return;
+ if(u.id!=U.cur)save();
+ U.cur=u.id;KEY=u.key;saveU();
+ S=loadState(KEY,true);clearNew();S.page=0;S.pi=0;
+ Object.assign(RATES_TODAY,{date:S.rates.date,KZT_USD:S.rates.KZT_USD,KZT_RUB:S.rates.KZT_RUB});
+ save();M.open&&M.close();draw();toast('Пользователь: '+u.name);refreshRates(false)}
+function addUser(name){const id='u'+Date.now().toString(36);const R=Object.assign({},S.rates);
+ U.list.push({id:id,name:name,key:'kapital-copy-u-'+id});saveU();
+ try{const T=loadState('kapital-copy-u-'+id,true);T.rates=R;localStorage.setItem('kapital-copy-u-'+id,JSON.stringify(T))}catch(e){}
+ return id}
+clearNew();
 
 /* ---------- расчёты ---------- */
 const toU=(p,a,c)=>c=='USD'?a:c=='KZT'?a/p.fx:(num(p.rub)?a/num(p.rub):0);
@@ -169,7 +191,7 @@ function renderSide(){
   if(n[0]=='g')pend='<div class="group">'+n[1]+'</div>';
   else if(n[0]=='d')pend='<div class="divider"></div>';
   else if(!hid.includes(n[0])||n[0]==14){h+=pend;pend='';h+='<button class="nav'+(S.page==n[0]?' active':'')+'" data-act="go" data-v="'+n[0]+'">'+ic(n[2])+n[1]+'</button>'}});
- h+='<div class="foot"><div class="profile"><span class="avatar">'+ic('user')+'</span><div>Личный кабинет<small>Данные на этом устройстве</small></div></div><div class="ver">ver.:'+APP_VER+'</div></div>';
+ h+='<div class="foot"><div class="profile" data-act="users" style="cursor:pointer"><span class="avatar">'+ic('user')+'</span><div>'+esc(curU().name)+'<small>'+(U.list.length>1?'Сменить пользователя':'Данные на этом устройстве')+'</small></div></div><div class="ver">ver.:'+APP_VER+'</div></div>';
  $('#side').innerHTML=h}
 function renderTop(){
  $('#top').innerHTML='<div class="crumb"><button class="mobile" data-act="menu" aria-label="Меню">'+ic('menu')+'</button><button class="textbtn portfolio-switch" data-act="accounts" style="color:#167661;font-size:13px;font-weight:600">'+esc(P().name)+' ▾</button><span>/</span><strong>'+TITLES[S.page]+'</strong></div><div class="actions"><button class="accent" data-act="op">'+ic('plus')+'Операция</button></div>'}
@@ -377,7 +399,7 @@ function pgSettings(){
  return head('Настройки','Портфели, инструменты и параметры учёта')+'<div class="stack">'+
  '<div class="box"><h2>Обновление приложения</h2><div class="pair"><span>Установленная версия</span><b>'+APP_VER+'</b></div><p class="sub">Установлена актуальная версия.</p><div class="rowbtns"><button data-act="upd">Проверить обновления</button></div></div>'+
  '<div class="box"><div class="between"><h2>Портфели</h2><button data-act="newpf">'+ic('plus')+'Новый портфель</button></div>'+S.pf.map(card).join('')+'</div>'+
- pwaBox()+ratesBox()+menuBox()+
+ usersBox()+pwaBox()+ratesBox()+menuBox()+
  '<div class="box"><h2>Офлайн и резервная копия</h2><p class="sub">Готово к работе офлайн · Копия на устройстве от '+dt+' · Ожидает настройки сервера</p><div class="rowbtns"><button data-act="dl">Скачать копию устройства</button><button data-act="restore">Восстановить из копии</button></div></div>'+
  '<div class="box"><h2>Исходная версия приложения</h2><p class="sub">Приложение целиком сохраняется одним HTML-файлом («kapital-'+APP_VER+'.html»). Файл открывается без интернета; данные портфелей в него не входят — их переносит снимок ниже.</p><div class="rowbtns"><button class="accent" data-act="dlsrc">Скачать исходную версию</button><button data-act="cpsrc">Скопировать исходный код</button></div></div>'+
  '<div class="box"><h2>Снимок всех данных</h2><p class="sub">Портфели, операции, отчёты, обязательства, аренда и настройки сохраняются в JSON. Восстановление выполняется в открытой версии «Капитала».</p><div class="rowbtns"><button data-act="dl">Сохранить снимок</button><button data-act="restore">Развернуть из снимка</button></div></div>'+
@@ -650,6 +672,12 @@ function refreshRates(manual){
   S.pf.forEach(p=>{if(n){p.fx=R.KZT_USD;p.date=R.date}if(R.USD_RUB>0)p.rub=R.USD_RUB});
   save();if(!document.querySelector('dialog[open]'))draw();
   if(manual)toast('Курсы обновлены: 1 $ = '+nf(R.KZT_USD,2)+' ₸'+(c?' · '+nf(R.USD_RUB,2)+' ₽':''))})}
+function usersBox(){
+ return '<div class="box"><div class="between"><h2>Пользователи</h2><button data-act="unew">'+ic('plus')+'Добавить</button></div>'+
+ '<p class="sub">У каждого пользователя свои портфели, операции, долги, курсы и состав меню. Данные хранятся отдельно на этом устройстве.</p>'+
+ U.list.map(u=>'<div class="pair"><span>'+esc(u.name)+(u.id==U.cur?' · <b>текущий</b>':'')+'</span><span>'+(u.id==U.cur?'':'<button class="textbtn" data-act="usel" data-v="'+u.id+'">Войти</button> ')+'<button class="textbtn" data-act="uren" data-v="'+u.id+'">Переименовать</button>'+(U.list.length>1&&u.id!=U.cur?' <button class="textbtn" data-act="udel" data-v="'+u.id+'">Удалить</button>':'')+'</span></div>').join('')+'</div>'}
+function usersPick(){
+ modal('Выберите пользователя','<div class="rowbtns" style="flex-direction:column;align-items:stretch">'+U.list.map(u=>'<button class="'+(u.id==U.cur?'accent':'')+'" data-act="usel" data-v="'+u.id+'">'+esc(u.name)+(u.id==U.cur?' (текущий)':'')+'</button>').join('')+'</div>',null)}
 function pwaBox(){const web=/^https?:$/.test(location.protocol),std=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
  return '<div class="box"><h2>Установка на телефон (PWA)</h2><div class="pair"><span>Режим</span><b>'+(std?'установлено, запущено как приложение':web?'открыто в браузере по адресу сайта':'локальный файл (PWA недоступен)')+'</b></div>'+
  '<p class="sub">'+(web?'Чтобы поставить значок на экран «Домой»: в меню браузера выберите «Добавить на экран „Домой“». После первого запуска по сети приложение работает без интернета.':'PWA работает только когда приложение открыто по адресу сайта (https), а не как файл на телефоне.')+' Данные хранятся отдельно для каждого адреса: при переходе с файла на установленную версию сделайте «Скачать копию устройства» и «Восстановить из копии».</p></div>'}
@@ -724,6 +752,11 @@ document.addEventListener('click',e=>{
  case 'pick':S.pi=+v;if(M.open)M.close();save();draw();break;
  case 'newpf':modal('Новый портфель',fields(fld('Название','name','',{wide:1})+fld('Курс KZT за 1 USD','fx','500',{num:1})+fld('Курс RUB за 1 USD (для учёта в рублях)','rub','',{num:1})+fld('Дата курсов','date',today(),{type:'date'})),f=>{if(!f.name.trim())return 'Укажите название.';const q=blank(f.name.trim());q.fx=num(f.fx)||500;q.rub=f.rub?num(f.rub):'';q.date=f.date;S.pf.push(q);S.pi=S.pf.length-1});break;
  case 'rename':{const q=S.pf[+v];modal('Переименовать портфель',fields(fld('Название','name',q.name,{wide:1})),f=>{if(!f.name.trim())return 'Укажите название.';q.name=f.name.trim()});break}
+ case 'users':usersPick();break;
+ case 'usel':switchUser(v);break;
+ case 'unew':modal('Новый пользователь',fields(fld('Имя','name','',{wide:1})),f=>{const n=f.name.trim();if(!n)return 'Укажите имя.';if(U.list.some(x=>x.name.toLowerCase()==n.toLowerCase()))return 'Такое имя уже есть.';save();switchUser(addUser(n))},{save:'Создать и войти'});break;
+ case 'uren':{const u=U.list.find(x=>x.id==v);modal('Переименовать пользователя',fields(fld('Имя','name',u.name,{wide:1})),f=>{const n=f.name.trim();if(!n)return 'Укажите имя.';if(U.list.some(x=>x.id!=u.id&&x.name.toLowerCase()==n.toLowerCase()))return 'Такое имя уже есть.';u.name=n;saveU()});break}
+ case 'udel':{const u=U.list.find(x=>x.id==v);if(!u||u.id==U.cur)break;modal('Удалить пользователя «'+u.name+'»?','<p class="sub">Все данные этого пользователя будут удалены с устройства без возможности восстановления.</p>',()=>{U.list=U.list.filter(x=>x.id!=u.id);saveU();try{localStorage.removeItem(u.key)}catch(e){}},{save:'Удалить'});break}
  case 'delpf':{const q=S.pf[+v];modal('Удалить портфель «'+q.name+'»?','<p class="sub">Операции и позиции портфеля будут удалены без возможности восстановления.</p>',()=>{S.pf.splice(+v,1);S.pi=0},{save:'Удалить'});break}
  case 'rates':ratesModal();break;
  case 'alloc':allocModal();break;
@@ -779,6 +812,7 @@ document.addEventListener('focusout',e=>{const t=e.target;if(t.dataset&&t.datase
 document.addEventListener('click',e=>{if(document.body.classList.contains('menu')&&!e.target.closest('aside')&&!e.target.closest('[data-act=menu]'))document.body.classList.remove('menu')},true);
 M.addEventListener('click',e=>{if(e.target===M)M.close()});
 draw();
+if(U.list.length>1)usersPick();
 refreshRates(false);
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 })();
