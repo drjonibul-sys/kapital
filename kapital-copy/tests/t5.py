@@ -15,7 +15,7 @@ def run(mode):
                 return route.fulfill(status=200,body=cbr,headers=H,content_type='text/xml')
             route.abort()
         c.route('**/*',lambda r: h(r) if r.request.url.startswith('http') else r.continue_())
-        pg.goto('file:///home/claude/kapital.html'); pg.wait_for_timeout(1500)
+        pg.goto('file:///home/claude/kapital/kapital-copy/index.html'); pg.wait_for_timeout(1500)
         print(mode,pg.evaluate("(()=>{const s=JSON.parse(localStorage.getItem('kapital-copy-v1'));return JSON.stringify([s.rates,s.pf[0].fx,s.pf[0].rub,s.pf[0].date])})()"),errs)
         pg.evaluate('go(14)'); print(' ui:',pg.inner_text('text=Курсы валют >> xpath=..')[:260].replace('\n',' | '))
         b.close()

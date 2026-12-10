@@ -3,7 +3,7 @@ import json
 with sync_playwright() as p:
     b=p.chromium.launch(); c=b.new_context(viewport={'width':1280,'height':900}); pg=c.new_page()
     errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/kapital.html')
+    pg.goto('file:///home/claude/kapital/kapital-copy/index.html')
     print('ver:',pg.inner_text('#side .ver'))
     pg.evaluate('go(14)')
     pg.click('button:has-text("Загрузить отчёт брокера") >> nth=0')

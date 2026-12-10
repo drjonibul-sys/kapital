@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#102e32">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Капитал">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Капитал · Личные финансы</title>
 <meta name="claude:search" content="Капитал — приложение личных финансов и учёта инвестиций на русском языке. Обзор портфеля, позиции, дивиденды и купоны, календарь выплат, сценарии накоплений, ипотечный калькулятор, кредиты, долги, аренда и конвертер валют (USD, KZT, RUB). Тёмно-зелёное боковое меню, светлые карточки, график капитала. Демо-данные; похоже на персональный трекер портфеля.">
 <style>
@@ -28,7 +35,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.3.0';
+const APP_VER='1.4.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -370,7 +377,7 @@ function pgSettings(){
  return head('Настройки','Портфели, инструменты и параметры учёта')+'<div class="stack">'+
  '<div class="box"><h2>Обновление приложения</h2><div class="pair"><span>Установленная версия</span><b>'+APP_VER+'</b></div><p class="sub">Установлена актуальная версия.</p><div class="rowbtns"><button data-act="upd">Проверить обновления</button></div></div>'+
  '<div class="box"><div class="between"><h2>Портфели</h2><button data-act="newpf">'+ic('plus')+'Новый портфель</button></div>'+S.pf.map(card).join('')+'</div>'+
- ratesBox()+menuBox()+
+ pwaBox()+ratesBox()+menuBox()+
  '<div class="box"><h2>Офлайн и резервная копия</h2><p class="sub">Готово к работе офлайн · Копия на устройстве от '+dt+' · Ожидает настройки сервера</p><div class="rowbtns"><button data-act="dl">Скачать копию устройства</button><button data-act="restore">Восстановить из копии</button></div></div>'+
  '<div class="box"><h2>Исходная версия приложения</h2><p class="sub">Приложение целиком сохраняется одним HTML-файлом («kapital-'+APP_VER+'.html»). Файл открывается без интернета; данные портфелей в него не входят — их переносит снимок ниже.</p><div class="rowbtns"><button class="accent" data-act="dlsrc">Скачать исходную версию</button><button data-act="cpsrc">Скопировать исходный код</button></div></div>'+
  '<div class="box"><h2>Снимок всех данных</h2><p class="sub">Портфели, операции, отчёты, обязательства, аренда и настройки сохраняются в JSON. Восстановление выполняется в открытой версии «Капитала».</p><div class="rowbtns"><button data-act="dl">Сохранить снимок</button><button data-act="restore">Развернуть из снимка</button></div></div>'+
@@ -643,6 +650,9 @@ function refreshRates(manual){
   S.pf.forEach(p=>{if(n){p.fx=R.KZT_USD;p.date=R.date}if(R.USD_RUB>0)p.rub=R.USD_RUB});
   save();if(!document.querySelector('dialog[open]'))draw();
   if(manual)toast('Курсы обновлены: 1 $ = '+nf(R.KZT_USD,2)+' ₸'+(c?' · '+nf(R.USD_RUB,2)+' ₽':''))})}
+function pwaBox(){const web=/^https?:$/.test(location.protocol),std=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
+ return '<div class="box"><h2>Установка на телефон (PWA)</h2><div class="pair"><span>Режим</span><b>'+(std?'установлено, запущено как приложение':web?'открыто в браузере по адресу сайта':'локальный файл (PWA недоступен)')+'</b></div>'+
+ '<p class="sub">'+(web?'Чтобы поставить значок на экран «Домой»: в меню браузера выберите «Добавить на экран „Домой“». После первого запуска по сети приложение работает без интернета.':'PWA работает только когда приложение открыто по адресу сайта (https), а не как файл на телефоне.')+' Данные хранятся отдельно для каждого адреса: при переходе с файла на установленную версию сделайте «Скачать копию устройства» и «Восстановить из копии».</p></div>'}
 function ratesBox(){const R=S.rates;
  return '<div class="box"><h2>Курсы валют</h2><div class="pair"><span>1 USD</span><b>'+nf(R.KZT_USD,2)+' ₸ · '+nf(R.USD_RUB||R.KZT_USD/R.KZT_RUB,2)+' ₽</b></div><div class="pair"><span>Дата курса НБ РК</span><b>'+fd(R.date)+'</b></div>'+
  '<p class="sub">Источники: Национальный Банк Казахстана (USD, RUB к тенге) и Центральный банк РФ (USD к рублю). Курсы обновляются при каждом запуске приложения; без интернета применяется последний сохранённый курс. '+(R.status?esc(R.status):'Пока не обновлялись — используется '+esc(R.src))+'.</p>'+
@@ -740,7 +750,8 @@ document.addEventListener('click',e=>{
  case 'editop':editOpModal(v);break;
  case 'delop':{if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Точно удалить?';break}const o=p.ops.find(x=>x.id==v);if(o){effect(p,o,-1);p.ops=p.ops.filter(x=>x.id!=v)}M.close();save();draw();toast('Операция удалена');break}
  case 'menuall':S.hide=[];save();draw();break;
- case 'upd':toast('Установлена актуальная версия.');break;
+ case 'upd':if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol)){toast('Автообновление работает в установленной версии (по адресу сайта). Сейчас установлена версия '+APP_VER);break}
+  navigator.serviceWorker.getRegistration().then(r=>{if(!r){toast('Приложение не установлено как PWA. Версия '+APP_VER);return}return r.update().then(()=>{toast(r.installing||r.waiting?'Найдена новая версия — она применится при следующем запуске.':'Установлена актуальная версия '+APP_VER+'.')})}).catch(()=>toast('Не удалось проверить обновления (нет интернета). Версия '+APP_VER));break;
  case 'dl':jsonModal('Снимок всех данных',JSON.stringify(S,null,2),'Скачивание файлов в этом окне недоступно — скопируйте JSON и сохраните его в файл.');break;
  case 'restore':modal('Восстановить из копии','<p class="sub">Вставьте JSON снимка или выберите файл. Текущие данные будут заменены.</p><input type="file" id="rf" accept=".json" class="sectiongap"><textarea class="json sectiongap" id="rt" name="json" placeholder="{ ... }"></textarea>',f=>{let o;try{o=JSON.parse(f.json)}catch(x){return 'Не удалось разобрать JSON.'}if(!o||!Array.isArray(o.pf)||!o.pf.length)return 'Это не снимок «Капитала».';S=Object.assign(base(),o);S.pi=0;toast('Данные восстановлены')},{save:'Восстановить'});$('#rf').addEventListener('change',async ev=>{const fl=ev.target.files[0];if(fl)$('#rt').value=await fl.text()});break;
  case 'broker':brokerModal(+v);break;
@@ -769,6 +780,7 @@ document.addEventListener('click',e=>{if(document.body.classList.contains('menu'
 M.addEventListener('click',e=>{if(e.target===M)M.close()});
 draw();
 refreshRates(false);
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 })();
 </script>
 </body>

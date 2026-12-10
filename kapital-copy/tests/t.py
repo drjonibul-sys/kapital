@@ -2,7 +2,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(viewport={'width':1280,'height':900})
     errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: m.type=='error' and errs.append(m.text))
-    pg.goto('file:///home/claude/kapital.html')
+    pg.goto('file:///home/claude/kapital/kapital-copy/index.html')
     out={}
     for n in range(17):
         pg.evaluate(f'go({n})'); out[n]=pg.inner_text('#app').replace('\n',' | ')[:230]

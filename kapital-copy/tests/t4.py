@@ -7,7 +7,7 @@ json.dump(j,open('/tmp/syn.json','w'))
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(viewport={'width':1280,'height':900})
     errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/kapital.html')
+    pg.goto('file:///home/claude/kapital/kapital-copy/index.html')
     pg.evaluate("S_=0")
     # новый пустой портфель
     pg.evaluate('go(14)'); pg.click('text=Новый портфель'); pg.fill('#mf [name=name]','Freedom'); pg.click('#mf button[type=submit]')
