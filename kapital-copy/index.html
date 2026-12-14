@@ -35,7 +35,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.5.2';
+const APP_VER='1.5.3';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -216,11 +216,11 @@ function fmtTyping(el){
  if(out===v)return;el.value=out;
  let n=0,np=0;if(neg)n=0;for(np=0;np<out.length&&n<cnt;np++)if(sig(out[np]))n++;
  try{el.setSelectionRange(np,np)}catch(e){}}
-function fmtFinal(el){
+function fmtFinal(el,manual){
  const raw=el.value.trim();if(!raw)return;if(!/^-?[\d\s\u00a0\u202f.,]+$/.test(raw))return;
- const n=num(raw);const d=el.dataset.int?0:2;
+ const n=num(raw);const d=el.dataset.int?0:(manual?2:0);
  el.value=n.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:el.dataset.int?0:6,useGrouping:true}).replace(/[\u00a0\u202f ]/g,NB)}
-function fmtAll(root){(root||document).querySelectorAll('input[data-num]').forEach(fmtFinal)}
+function fmtAll(root){(root||document).querySelectorAll('input[data-num]').forEach(e=>fmtFinal(e,false))}
 function modal(title,body,onSave,o){o=o||{};
  M.className=o.cls||'';
  M.innerHTML='<form id="mf"><div class="between modalhead"><h2>'+esc(title)+'</h2><button type="button" class="smallbtn" data-act="close" aria-label="Закрыть">'+ic('x')+'</button></div>'+body+'<p class="err" id="merr"></p>'+(onSave?'<div class="sectiongap"><button class="accent" type="submit">'+(o.save||'Сохранить')+'</button></div>':'')+'</form>';
@@ -832,8 +832,8 @@ function live(t){
  if(k=='mort'){S.mort=v;$('#mres').innerHTML=mortRes()}
  if(k=='conv'){S.conv=v;$('#cres').innerHTML=convRes()}
  save()}
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.num)fmtTyping(t)},true);
-document.addEventListener('focusout',e=>{const t=e.target;if(t.dataset&&t.dataset.num){fmtFinal(t);if(t.closest&&t.closest('[data-live]'))live(t)}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.num){t.dataset.dirty='1';fmtTyping(t)}},true);
+document.addEventListener('focusout',e=>{const t=e.target;if(t.dataset&&t.dataset.num){fmtFinal(t,!!t.dataset.dirty);delete t.dataset.dirty;if(t.closest&&t.closest('[data-live]'))live(t)}});
 document.addEventListener('click',e=>{if(document.body.classList.contains('menu')&&!e.target.closest('aside')&&!e.target.closest('[data-act=menu]'))document.body.classList.remove('menu')},true);
 M.addEventListener('click',e=>{if(e.target===M)M.close()});
 draw();
