@@ -35,7 +35,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.5.3';
+const APP_VER='1.6.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -505,59 +505,121 @@ function mkIns(d){return{id:uid(),name:d.name,display:d.display||d.name,full:d.f
 const nk=n=>String(n||'').toUpperCase().replace(/\.(US|KZ|RU|GB)$/,'');
 function findIns(p,name,isin){return p.ins.find(i=>i.name==name)||p.ins.find(i=>nk(i.name)==nk(name)&&nk(name))||(isin&&isin!='-'?p.ins.find(i=>i.isin&&i.isin==isin):null)}
 function hsh(str){let h=0;for(let k=0;k<str.length;k++)h=(h*31+str.charCodeAt(k))|0;return Math.abs(h).toString(36)}
+const FFCUR=c=>{c=String(c||'').toUpperCase();return c=='RUR'?'RUB':c};
+function isFreedom(j){return !!(j&&typeof j=='object'&&j.companyDetails!==undefined&&j.account_at_end&&j.trades&&j.cash_in_outs!==undefined)}
 function normFreedom(j){
- const ops=[],skip={},info=[];const sk=m=>skip[m]=(skip[m]||0)+1;
+ const ops=[],skip={},info=[];const sk=(m,n)=>skip[m]=(skip[m]||0)+(n||1);
  const end=String(j.date_end||'').slice(0,10);
  const tr1=[].concat((j.trades&&j.trades.detailed)||[],(j.trades_done_before_period&&j.trades_done_before_period.detailed)||[]);
- const seen=new Set();let late=0;
+ const seen=new Set();let late=0;const feeIds=new Set();const realized={};let nTr=0;
+ // комиссии: по записям отчёта (сделки, проценты за использование денег, прочие)
+ const fees=[];
+ ((j.commissions&&j.commissions.detailed)||[]).forEach(f=>{const a=Math.abs(num(f.sum)),c=FFCUR(f.currency),dt=String(f.datetime||'');if(!(a>0))return;
+  if(!SYM[c]){sk('комиссия в '+c);return}
+  const m=/За сделку:\s*(\d+)/.exec(String(f.type||''));
+  if(m){feeIds.add(m[1]);fees.push({type:'Комиссия',date:dt.slice(0,10),time:dt.slice(11,19),ref:'ffbk:trade:'+m[1]+':fee',name:'Комиссия за сделку',cur:c,amt:a})}
+  else{const t=String(f.type||'');const nm=/Проценты/.test(t)?'Проценты за использование денег':'Прочие комиссии брокера';
+   fees.push({type:'Комиссия',date:dt.slice(0,10),time:dt.slice(11,19),ref:'ffbk:fee:'+hsh(dt+'|'+t+'|'+a+'|'+c),name:nm,cur:c,amt:a})}});
  tr1.forEach(t=>{
   const id=t.trade_id!=null?t.trade_id:t.id;if(seen.has(id))return;seen.add(id);
   if(t.cancellation_mark){sk('отменённые сделки');return}
   const dt=String(t.date||'');const date=dt.slice(0,10),time=dt.slice(11,19),ref='ffbk:trade:'+id;
-  const op=String(t.operation||'').toLowerCase(),cur=String(t.curr_c||'').toUpperCase(),qty=Math.abs(num(t.q)),sum=Math.abs(num(t.summ));
-  const fee=Math.abs(num(t.commission)),feeC=String(t.commission_currency||cur).toUpperCase();
-  if(t.pay_d&&end&&String(t.pay_d)>end)late++;
+  const op=String(t.operation||'').toLowerCase(),cur=FFCUR(t.curr_c),qty=Math.abs(num(t.q)),sum=Math.abs(num(t.summ));
+  const fee=Math.abs(num(t.commission)),feeC=FFCUR(t.commission_currency||t.curr_c);
+  if(t.pay_d&&end&&String(t.pay_d).slice(0,10)>end)late++;
   let main=null;
   if(Number(t.instr_type)==6||String(t.instr_nm||'').indexOf('/')>0){
-   const pr=String(t.instr_nm).split('/'),b0=pr[0],q0=pr[1];
-   if(!SYM[b0]||!SYM[q0]){sk('валюта '+(SYM[b0]?q0:b0));return}
+   const pr=String(t.instr_nm).split('/'),b0=FFCUR(pr[0]),q0=FFCUR(pr[1]);
+   if(!SYM[b0]||!SYM[q0]){sk('валютные сделки с '+(SYM[b0]?q0:b0));return}
    main={type:'Конвертация',date,time,ref,name:'Конвертация'};
    if(op=='sell'){main.fromCur=b0;main.fromAmt=qty;main.cur=q0;main.amt=sum}else{main.fromCur=q0;main.fromAmt=sum;main.cur=b0;main.amt=qty}
   }else{
    const typ=op=='buy'?'Покупка':op=='sell'?'Продажа':null;if(!typ){sk('сделка «'+t.operation+'»');return}
-   if(!SYM[cur]){sk('валюта '+(cur||'?'));return}
-   main={type:typ,date,time,ref,name:t.instr_nm,isin:t.isin,cur:cur,qty:qty,amt:sum,price:qty?sum/qty:0,unit:num(t.p),asset:Number(t.instr_type)==2?'bond':'stock'};
-   if(fee&&feeC==cur)main.fee=fee}
-  ops.push(main);
-  if(fee&&(main.type=='Конвертация'||feeC!=main.cur)){if(SYM[feeC])ops.push({type:'Комиссия',date,time,ref:ref+':fee',name:'Свободные средства',cur:feeC,amt:fee});else sk('комиссия в '+feeC)}
+   if(!SYM[cur]){sk('сделки в '+(cur||'?'));return}
+   main={type:typ,date,time,ref,name:t.instr_nm,isin:t.isin||t.issue_nb,cur:cur,qty:qty,amt:sum,price:qty?sum/qty:0,unit:qty?sum/qty:0,asset:Number(t.instr_type)==2?'bond':'stock'};
+   if(op=='sell'&&t.profit!=null&&t.profit!==''){realized[cur]=(realized[cur]||0)+num(t.profit)}}
+  nTr++;ops.push(main);
+  if(fee>0&&!feeIds.has(String(id))){if(SYM[feeC])ops.push({type:'Комиссия',date,time,ref:ref+':fee',name:'Комиссия за сделку',cur:feeC,amt:fee});else sk('комиссия в '+feeC)}
  });
+ fees.forEach(f=>ops.push(f));
  if(late)info.push('Сделок с расчётом позже даты отчёта: '+late+' — остатки отчёта их ещё не учитывают.');
- // платежи: структура этих разделов в присланном отчёте пуста, разбор по предположению
- let extra=0;
- const dtl=(o)=>(o&&o.detailed)||[];
- const pick=(f,ks)=>{for(const k of ks)if(f[k]!=null&&f[k]!=='')return f[k];return null};
- const cdate=f=>String(pick(f,['date','short_date','pay_d','datetime'])||'').slice(0,10);
- const ccur=f=>String(pick(f,['currency','curr','curr_c'])||'').toUpperCase();
- (j.cash_in_outs||[]).forEach(f=>{const a=num(pick(f,['amount','sum','summ']));const c=ccur(f),d=cdate(f);if(!a||!SYM[c]||!d){sk('движение денег без данных');return}
-  ops.push({type:a>0?'Пополнение':'Вывод',date:d,time:'',ref:'ffbk:cash:'+(pick(f,['id','transaction_id'])||hsh(d+'|'+a+'|'+c)),name:'Свободные средства',cur:c,amt:Math.abs(a)});extra++});
- dtl(j.commissions).forEach(f=>{const a=Math.abs(num(pick(f,['amount','sum','summ'])));const c=ccur(f),d=cdate(f);if(!a||!SYM[c]||!d){sk('комиссия без данных');return}
-  ops.push({type:'Комиссия',date:d,time:'',ref:'ffbk:fee:'+(pick(f,['id','transaction_id'])||hsh(d+'|'+a+'|'+c)),name:'Свободные средства',cur:c,amt:a});extra++});
- dtl(j.corporate_actions).forEach(f=>{const a=num(pick(f,['amount','sum','summ']));const c=ccur(f),d=cdate(f);const tx=(String(pick(f,['type','type_id','comment','description'])||'')).toLowerCase();
-  const nm=pick(f,['ticker','instr_nm','code_nm','isin'])||'';
-  const t=/дивиденд|dividend/.test(tx)?'Дивиденд':/купон|coupon/.test(tx)?'Купон':null;
-  if(!t||!SYM[c]||!d||!nm){sk('корпоративное действие');return}
-  if(a>0)ops.push({type:t,date:d,time:'',ref:'ffbk:ca:'+(pick(f,['id','action_id'])||hsh(d+'|'+nm+'|'+a)),name:nm,isin:f.isin,cur:c,amt:a,asset:t=='Купон'?'bond':'stock'});
-  else if(a<0)ops.push({type:'Комиссия',date:d,time:'',ref:'ffbk:catax:'+(pick(f,['id','action_id'])||hsh(d+'|'+nm+'|'+a)),name:'Свободные средства',cur:c,amt:-a});
-  extra++});
- if(extra)info.push('Платежи (пополнения, комиссии, дивиденды, купоны) разобраны по предположению о структуре отчёта — сверьте их.');
+ // движение денег
+ const ci=(j.cash_in_outs||[]).filter(x=>x&&!x.reverted);
+ const secIO=(j.securities_in_outs||[]).filter(x=>x);
+ const usedSec=new Set();const done=new Set();
+ const dayN=d=>Date.parse(String(d).slice(0,10))/864e5;
+ // отмены: «…_reverted» гасят исходную запись с тем же тикером и суммой
+ ci.forEach(r=>{const m=/^(.*)_reverted$/.exec(String(r.type||''));if(!m)return;
+  const a=num(r.amount),tk=r.ticker||'';
+  const orig=ci.find(o=>!done.has(o.id)&&o.id!==r.id&&o.type==m[1]&&(o.ticker||'')==tk&&FFCUR(o.currency)==FFCUR(r.currency)&&Math.abs(num(o.amount)+a)<0.005&&String(o.datetime)<=String(r.datetime));
+  if(orig){done.add(orig.id);done.add(r.id);sk('отменённые выплаты (пары исходная+отмена)')}});
+ ci.forEach(r=>{
+  if(done.has(r.id))return;
+  const ty=String(r.type||''),c=FFCUR(r.currency),a=num(r.amount),dt=String(r.datetime||''),date=dt.slice(0,10),time=dt.slice(11,19),tk=r.ticker||'',ref='ffbk:cash:'+r.id;
+  if(ty=='block'||ty=='unblock'){sk('блокировки средств (взаимно гасятся)');return}
+  if(!SYM[c]){sk('движения в '+c);return}
+  if(!a||!date){sk('движения без суммы');return}
+  const base={date:date,time:time,ref:ref,cur:c};
+  if(ty=='coupon'||ty=='dividend'){
+   if(a>0)ops.push(Object.assign(base,{type:ty=='coupon'?'Купон':'Дивиденд',name:tk,amt:a,asset:ty=='coupon'?'bond':'stock'}));
+   else ops.push(Object.assign(base,{type:'Комиссия',name:'Возврат выплаты · '+tk,amt:-a}));return}
+  if(ty=='tax'){ops.push(Object.assign(base,a<0?{type:'Комиссия',name:'Налог · '+tk,amt:-a}:{type:'Пополнение',name:'Возврат налога · '+tk,amt:a}));return}
+  if(ty=='agent_fee'){ops.push(Object.assign(base,{type:'Комиссия',name:'Агентское вознаграждение · '+tk,amt:Math.abs(a)}));return}
+  if(ty=='corporate_action_compensation'){ops.push(Object.assign(base,a<0?{type:'Комиссия',name:'Компенсация по корпоративному действию · '+tk,amt:-a}:{type:'Пополнение',name:'Компенсация по корпоративному действию · '+tk,amt:a}));return}
+  if(ty=='maturity'){
+   let best=null,bd=99;secIO.forEach(x=>{if(usedSec.has(x.id)||x.type!='maturity'||x.ticker!=tk)return;const d=Math.abs(dayN(x.datetime)-dayN(dt));if(d<bd){bd=d;best=x}});
+   if(best&&bd<=20&&a>0){usedSec.add(best.id);ops.push(Object.assign(base,{type:'Погашение',name:tk,qty:Math.abs(num(best.quantity)),amt:a,asset:'bond'}))}
+   else if(a>0){ops.push(Object.assign(base,{type:'Купон',name:tk,amt:a,asset:'bond'}));sk('погашения без записи о бумагах (учтены как выплата)')}
+   return}
+  if(ty=='bank'||ty=='card'||ty=='intercompany'||ty=='deposit'||ty=='withdrawal'||ty=='transfer'){
+   ops.push(Object.assign(base,{type:a>0?'Пополнение':'Вывод',name:'Свободные средства',amt:Math.abs(a)}));return}
+  sk('денежные операции типа «'+ty+'»')});
+ const other=secIO.filter(x=>!usedSec.has(x.id)).length;
+ if(other)info.push('Операции только с бумагами без денег (сплит и др.): '+other+' — количество бумаг берётся из остатка отчёта.');
  // снимок на конец периода
  const ps=(((j.account_at_end||{}).account||{}).positions_from_ts||{}).ps||{};
- const snap={date:end,pos:[],cash:{}};
- (ps.pos||[]).forEach(x=>{const bond=Number(x.t)==2&&num(x.face_val_a)>0;const k=bond?num(x.face_val_a)/100:1;const cur=String(x.curr||'').toUpperCase();
-  if(!SYM[cur]){sk('позиция в '+cur);return}
-  snap.pos.push({ticker:x.code_nm&&x.i?x.i:x.i||x.code_nm,isin:x.issue_nb,name:x.name,name2:x.name2,q:num(x.q),cur:cur,bond:bond,price:num(x.mkt_price)*k,cost:num(x.bal_price_a)*k})});
- (ps.acc||[]).forEach(x=>{const c=String(x.curr||'').toUpperCase();if(SYM[c])snap.cash[c]=(snap.cash[c]||0)+num(x.s);else if(num(x.s))sk('остаток в '+c)});
- return{ops,defs:[],skip,snap,info}}
+ const snap={date:end,pos:[],cash:{},start:{}};
+ (ps.pos||[]).forEach(x=>{const bond=Number(x.t)==2&&num(x.face_val_a)>0;const k=bond?num(x.face_val_a)/100:1;const cur=FFCUR(x.curr);
+  if(!SYM[cur]){sk('позиции в '+cur);return}
+  snap.pos.push({ticker:x.i||x.code_nm,isin:x.issue_nb,name:x.name,name2:x.name2,q:num(x.q),cur:cur,bond:bond,price:num(x.mkt_price)*k,cost:num(x.bal_price_a)*k})});
+ (ps.acc||[]).forEach(x=>{const c=FFCUR(x.curr);if(SYM[c])snap.cash[c]=(snap.cash[c]||0)+num(x.s);else if(num(x.s))sk('остаток в '+c)});
+ const ps0=((((j.account_at_start||{}).account||{}).positions_from_ts||{}).ps||{}).acc||[];
+ ps0.forEach(x=>{const c=FFCUR(x.curr);if(SYM[c])snap.start[c]=(snap.start[c]||0)+num(x.s)});
+ return{ops,defs:[],skip,snap,info,realized,nTr}}
+function anFreedom(j,n){
+ const ops=n.ops,snap=n.snap;const C=['USD','KZT','RUB'].filter(c=>ops.some(o=>o.cur==c||o.fromCur==c)||(snap.cash[c]||0));
+ const z=()=>{const o={};C.forEach(c=>o[c]=0);return o};
+ const T={dep:z(),wd:z(),buy:z(),sell:z(),cpn:z(),div:z(),tax:z(),fee:z(),mat:z(),cnv:0,nbuy:0,nsell:0};
+ const byT={};
+ ops.forEach(o=>{const c=o.cur,a=num(o.amt);
+  switch(o.type){
+  case 'Пополнение':T.dep[c]+=a;break;case 'Вывод':T.wd[c]+=a;break;
+  case 'Покупка':T.buy[c]+=a;T.nbuy++;break;case 'Продажа':T.sell[c]+=a;T.nsell++;break;
+  case 'Погашение':T.mat[c]+=a;break;
+  case 'Конвертация':T.cnv++;break;
+  case 'Купон':case 'Дивиденд':{(o.type=='Купон'?T.cpn:T.div)[c]+=a;const k=o.name+'|'+c;byT[k]=byT[k]||{n:o.name,c:c,g:0,t:0};byT[k].g+=a;break}
+  case 'Комиссия':{if(/^Налог/.test(o.name)){T.tax[c]+=a;const k=o.name.replace(/^Налог · /,'')+'|'+c;byT[k]=byT[k]||{n:o.name.replace(/^Налог · /,''),c:c,g:0,t:0};byT[k].t+=a}else T.fee[c]+=a}}});
+ const tmp={cash:Object.assign({},snap.start),ins:[]};ops.forEach(o=>effect(tmp,Object.assign({},o),1));
+ const row=(lab,o,f)=>tr([lab].concat(C.map(c=>o[c]||o[c]===0?(f?f(o[c],c):(Math.abs(o[c])>1e-9?money(o[c],c):'—')):'—')));
+ const recon=C.map(c=>{const d=(tmp.cash[c]||0)-(snap.cash[c]||0);return Math.abs(d)<0.01?'<span style="color:#126f60">сходится</span>':'<span style="color:#b3402f">Δ '+money(d,c)+'</span>'});
+ const rows=[row('Пополнения',T.dep),row('Выводы',T.wd),row('Куплено бумаг ('+T.nbuy+')',T.buy),row('Продано бумаг ('+T.nsell+')',T.sell),row('Погашения',T.mat),row('Купоны',T.cpn),row('Дивиденды',T.div),row('Налоги',T.tax),row('Комиссии и проценты',T.fee),
+  tr(['Остаток по отчёту'].concat(C.map(c=>money(snap.cash[c]||0,c)))),tr(['Расчёт по операциям'].concat(C.map(c=>money(tmp.cash[c]||0,c)))),tr(['Сверка'].concat(recon))];
+ const top=Object.values(byT).filter(x=>x.g>0).sort((a,b)=>b.g-a.g).slice(0,8);
+ const pos=snap.pos.map(p=>({n:p.ticker,q:p.q,c:p.cur,pr:p.price,cost:p.cost,v:p.q*p.price,b:p.q*p.cost})).sort((a,b)=>b.v-a.v);
+ const tot={};pos.forEach(p=>{const t=tot[p.c]=tot[p.c]||{v:0,b:0};t.v+=p.v;t.b+=p.b});
+ const ri=j.plainAccountInfoData||{};const dates=ops.map(o=>o.date).filter(Boolean).sort();
+ let h='<div class="box" style="margin-top:14px"><h3>Анализ отчёта Freedom Finance</h3><p class="sub">'+esc(String(ri.account_type||'').trim())+' · период '+fd(String(j.date_start).slice(0,10))+' — '+fd(String(j.date_end).slice(0,10))+(ri.tariff_name?' · тариф '+esc(ri.tariff_name):'')+(dates.length?' · операции с '+fd(dates[0])+' по '+fd(dates[dates.length-1]):'')+'</p>'+
+  table(['Показатель'].concat(C),rows)+
+  (top.length?'<h3 style="margin-top:14px">Крупнейшие выплаты</h3>'+table(['Бумага','Выплачено','Налог','Валюта'],top.map(x=>tr([esc(x.n),nf(x.g,2),nf(x.t,2),x.c]))):'')+
+  (Object.keys(n.realized||{}).length?'<h3 style="margin-top:14px">Реализованный результат по данным брокера</h3>'+table(['Валюта','Результат продаж'],Object.keys(n.realized).map(c=>tr([c,nf(n.realized[c],2)]))):'')+
+  '<h3 style="margin-top:14px">Позиции на конец периода ('+pos.length+')</h3>'+
+  table(['Бумага','Кол-во','Цена','Стоимость','Результат'],pos.slice(0,14).map(p=>tr([esc(p.n),nf(p.q,4),nf(p.pr,2)+' '+SYM[p.c],money(p.v,p.c),p.b>0?(p.v>=p.b?'+':'')+nf((p.v/p.b-1)*100,1)+'%':'—'])))+
+  (pos.length>14?'<p class="sub">Показаны 14 крупнейших из '+pos.length+'.</p>':'')+
+  '<p class="sub">Итого: '+Object.keys(tot).map(c=>money(tot[c].v,c)+(tot[c].b>0?' ('+(tot[c].v>=tot[c].b?'+':'')+nf((tot[c].v/tot[c].b-1)*100,1)+'% к цене покупки)':'')).join(' · ')+'</p>'+
+  (Object.keys(n.skip).some(k=>/GBP/.test(k))?'<p class="sub">Расхождение сверки возможно из-за сделок в GBP: в приложении нет этой валюты, такие сделки не загружаются.</p>':'')+
+  n.info.map(x=>'<p class="sub">'+esc(x)+'</p>').join('')+
+  '</div>';
+ return h}
 function importOps(p,ops,defs,skip,snap,info){
  let add=0,dup=0,ni=0,upd=0;info=info||[];const keys=new Set(p.ops.map(opKey));
  const fresh=p.ops.length==0&&Object.keys(p.cash).every(c=>!p.cash[c]);
@@ -570,7 +632,7 @@ function importOps(p,ops,defs,skip,snap,info){
   const k=opKey(o);if(keys.has(k)){dup++;return}keys.add(k);todo.push(o)});
  if(snap&&fresh){const tmp={cash:{},ins:[]};todo.forEach(o=>effect(tmp,Object.assign({},o),1));
   Object.keys(snap.cash).concat(Object.keys(tmp.cash)).forEach(c=>{p.cash[c]=Math.round(((snap.cash[c]||0)-(tmp.cash[c]||0))*1e6)/1e6});
-  lines.push('Начальные остатки денег взяты из отчёта.')}
+  {const op=Object.keys(p.cash).filter(c=>Math.abs(p.cash[c])>0.005).map(c=>c+' '+nf(p.cash[c],2));lines.push('Остаток денег на начало периода по расчёту: '+(op.length?op.join(', '):'0')+(snap.start&&Object.keys(snap.start).some(c=>Math.abs((snap.start[c]||0)-(p.cash[c]||0))>0.01)?' (в отчёте: '+Object.keys(snap.start).map(c=>c+' '+nf(snap.start[c],2)).join(', ')+')':'')+'.')}}
  let minD='';
  todo.forEach(o=>{
   const needIns=!['Пополнение','Вывод','Комиссия','Конвертация'].includes(o.type);
@@ -619,7 +681,7 @@ function editOpModal(id){
   if(TRADE.includes(n.type)){n.name=f.name;n.qty=num(f.qty);n.amt=num(f.amt);n.fee=n.type=='Погашение'?0:num(f.fee);if(n.qty<=0)return 'Укажите количество.';if(n.amt<0)return 'Сумма не может быть отрицательной.';n.price=n.amt/n.qty}
   else if(n.type=='Дивиденд'||n.type=='Купон'){n.name=f.name;n.amt=num(f.amt);if(n.amt<=0)return 'Введите сумму.'}
   else if(n.type=='Конвертация'){n.name='Конвертация';n.fromCur=f.fromCur;n.fromAmt=num(f.fromAmt);n.amt=num(f.amt);if(n.fromAmt<=0||n.amt<=0)return 'Введите суммы.';if(n.fromCur==n.cur)return 'Валюты должны различаться.'}
-  else{n.name='Свободные средства';n.amt=num(f.amt);if(n.amt<=0)return 'Введите сумму.'}
+  else{n.name=(old.type==n.type&&old.name)?old.name:'Свободные средства';n.amt=num(f.amt);if(n.amt<=0)return 'Введите сумму.'}
   effect(p,old,-1);
   if(n.type=='Продажа'||n.type=='Погашение'){const i=p.ins.find(x=>x.name==n.name);if(!i||i.qty<n.qty-1e-9){effect(p,old,1);return 'Недостаточно бумаг для продажи.'}}
   effect(p,n,1);p.ops[p.ops.indexOf(old)]=n;
@@ -747,12 +809,14 @@ function jsonModal(title,txt,note){
 function csvOps(p){return 'date;type;name;currency;amount;status\n'+p.ops.map(o=>[o.date,o.type,o.name,o.cur,o.amt,o.status].join(';')).join('\n')}
 function brokerModal(i){
  const p=S.pf[i];
- modal('Загрузить отчёт брокера','<div class="importbox"><p>Выберите JSON-отчёт брокера (родной отчёт Freedom Finance, invest-ops/1.0, kapital.portfolio) или CSV (дата; тип; инструмент; валюта; сумма).</p><p class="sub">В портфель «'+esc(p.name)+'» попадут только новые и отсутствующие данные. Остальные данные и история не меняются; новое помечается «new» до следующего открытия приложения.</p><input type="file" id="bf" accept=".json,.csv,.txt,application/json"><p class="broker-msg" id="bmsg">Разбор PDF-отчётов в этой копии не поддерживается.</p></div>',null);
+ modal('Загрузить отчёт брокера','<div class="importbox"><p>Выберите JSON-отчёт брокера (родной отчёт Freedom Finance «all.json» — распознаётся и анализируется, invest-ops/1.0, kapital.portfolio) или CSV (дата; тип; инструмент; валюта; сумма).</p><p class="sub">В портфель «'+esc(p.name)+'» попадут только новые и отсутствующие данные. Остальные данные и история не меняются; новое помечается «new» до следующего открытия приложения.</p><input type="file" id="bf" accept=".json,.csv,.txt,application/json"><label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="ronly"> Только анализ отчёта Freedom (без загрузки в портфель)</label><p class="broker-msg" id="bmsg">Разбор PDF-отчётов в этой копии не поддерживается.</p></div>',null);
  $('#bf').addEventListener('change',async e=>{const fl=e.target.files[0];if(!fl)return;const t=(await fl.text()).replace(/^\uFEFF/,'');const msg=$('#bmsg');let r;
   try{
    let j=null;try{j=JSON.parse(t)}catch(x){}
    if(j&&Array.isArray(j.pf)){msg.textContent='Это полный снимок данных. Для него используйте «Восстановить из копии» — он заменяет данные целиком.';return}
-   if(j&&j.companyDetails!==undefined&&j.account_at_end){const n=normFreedom(j);r=importOps(p,n.ops,n.defs,n.skip,n.snap,n.info)}
+   if(isFreedom(j)){const n=normFreedom(j);const only=$('#ronly')&&$('#ronly').checked;
+    if(only){r='Режим анализа: данные в портфель не загружались.\n'+Object.keys(n.skip).map(x=>x+': '+n.skip[x]).join('; ')+(n.info.length?'\n'+n.info.join('\n'):'')}else r=importOps(p,n.ops,n.defs,n.skip,n.snap,n.info);
+    msg.style.color='#126f60';msg.style.whiteSpace='pre-wrap';msg.textContent=r;let an=$('#ban');if(!an){an=document.createElement('div');an.id='ban';msg.after(an)}an.innerHTML=anFreedom(j,n);if(!only)save();draw();e.target.value='';return}
    else if(j&&j.format=='kapital.portfolio'){const n=normKapital(j);r=importOps(p,n.ops,n.defs,n.skip)}
    else if(j&&(j.schema||Array.isArray(j.operations))){const n=normInvest(j);r=importOps(p,n.ops,n.defs,n.skip)}
    else if(j){msg.textContent='Формат JSON не распознан.';return}
