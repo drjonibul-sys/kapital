@@ -35,7 +35,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.8.0';
+const APP_VER='1.8.1';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -908,7 +908,11 @@ document.addEventListener('click',e=>{
  case 'delop':{if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Точно удалить?';break}const o=p.ops.find(x=>x.id==v);if(o){effect(p,o,-1);p.ops=p.ops.filter(x=>x.id!=v)}M.close();save();draw();toast('Операция удалена');break}
  case 'menuall':S.hide=[];save();draw();break;
  case 'upd':if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol)){toast('Автообновление работает в установленной версии (по адресу сайта). Сейчас установлена версия '+APP_VER);break}
-  navigator.serviceWorker.getRegistration().then(r=>{if(!r){toast('Приложение не установлено как PWA. Версия '+APP_VER);return}return r.update().then(()=>{toast(r.installing||r.waiting?'Найдена новая версия — она применится при следующем запуске.':'Установлена актуальная версия '+APP_VER+'.')})}).catch(()=>toast('Не удалось проверить обновления (нет интернета). Версия '+APP_VER));break;
+  {toast('Проверяю обновление на сервере…');const cmp=(a,b)=>{a=a.split('.').map(Number);b=b.split('.').map(Number);for(let k=0;k<3;k++){if((a[k]||0)!=(b[k]||0))return(a[k]||0)>(b[k]||0)?1:-1}return 0};
+  fetch('index.html?nocache='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{const m=/const APP_VER='([\d.]+)'/.exec(t);if(!m)throw 0;
+   if(cmp(m[1],APP_VER)>0){toast('Найдена версия '+m[1]+' (у вас '+APP_VER+'). Обновляю, данные сохранятся…');
+    return(navigator.serviceWorker.getRegistration().then(r=>r?r.unregister():0)).then(()=>window.caches?caches.keys().then(k=>Promise.all(k.filter(x=>x.indexOf('kapital-copy-')==0).map(x=>caches.delete(x)))):0).then(()=>setTimeout(()=>location.replace(location.pathname+'?v='+m[1]),900))}
+   toast('Установлена актуальная версия '+APP_VER+' (на сервере '+m[1]+').')}).catch(()=>toast('Не удалось проверить обновления (нет интернета). Версия '+APP_VER+'.'))}break
  case 'dl':jsonModal('Снимок всех данных',JSON.stringify(S,null,2),'Скачивание файлов в этом окне недоступно — скопируйте JSON и сохраните его в файл.');break;
  case 'restore':modal('Восстановить из копии','<p class="sub">Вставьте JSON снимка или выберите файл. Текущие данные будут заменены.</p><input type="file" id="rf" accept=".json" class="sectiongap"><textarea class="json sectiongap" id="rt" name="json" placeholder="{ ... }"></textarea>',f=>{let o;try{o=JSON.parse(f.json)}catch(x){return 'Не удалось разобрать JSON.'}if(!o||!Array.isArray(o.pf)||!o.pf.length)return 'Это не снимок «Капитала».';S=Object.assign(base(),o);S.pi=0;toast('Данные восстановлены')},{save:'Восстановить'});$('#rf').addEventListener('change',async ev=>{const fl=ev.target.files[0];if(fl)$('#rt').value=await fl.text()});break;
  case 'broker':brokerModal(+v);break;
