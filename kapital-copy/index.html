@@ -35,15 +35,15 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.7.0';
+const APP_VER='1.8.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SYM={USD:'$',KZT:'₸',RUB:'₽'};
+const SYM={USD:'$',KZT:'₸',RUB:'₽',TRY:'₺',GEL:'₾',CNY:'¥'};
 const NB=' ';
 const nf=(n,d=2)=>{const k=Math.pow(10,d);const r=Math.round((+n||0)*k)/k;return r.toLocaleString('ru-RU',{maximumFractionDigits:d}).replace(/[  ]/g,NB)};
-const money=(n,c)=>nf(n,c=='USD'?2:0)+NB+SYM[c];
+const money=(n,c)=>nf(n,c=='KZT'||c=='RUB'?0:2)+NB+SYM[c];
 const num=v=>{const x=parseFloat(String(v==null?'':v).replace(/[\s  ]/g,'').replace(',','.'));return isFinite(x)?x:0};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fd=d=>{const p=String(d||'').split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:(d||'')};
@@ -52,6 +52,9 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const SESSION=uid();
 const NEW=o=>o&&o.nw===SESSION?'<span class="newtag">new</span>':'';
 const CURS=['USD','KZT','RUB'];
+const SCURS=['USD','KZT','RUB','TRY','GEL','CNY'];
+const SNAME={USD:'доллар США',KZT:'тенге',RUB:'рубль',TRY:'турецкая лира',GEL:'грузинский лари',CNY:'китайский юань'};
+const SKZT0={TRY:12,GEL:185,CNY:70};
 const pct=(n,d=2)=>nf(n,d)+'%';
 const sgn=(n,fmt)=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
 
@@ -120,6 +123,7 @@ function loadState(key,fresh){let T=base();
  if(!T.rates||!(T.rates.KZT_USD>0))T.rates=Object.assign({auto:true},RATES_BUILTIN);
  if(!Array.isArray(T.hide))T.hide=[];
  if(!T.safe||!Array.isArray(T.safe.ops))T.safe={ops:[]};
+ if(!T.safe.kzt)T.safe.kzt=Object.assign({},SKZT0);
  return T}
 let S=loadState(KEY);
 Object.assign(RATES_TODAY,{date:S.rates.date,KZT_USD:S.rates.KZT_USD,KZT_RUB:S.rates.KZT_RUB});
@@ -375,26 +379,26 @@ function debtList(dir){
  return l.length?l.map(d=>'<div class="debtitem"><div class="between"><h3>'+esc(d.name)+'</h3><b>'+money(debtOut(d),d.cur)+'</b></div><p class="sub">Займ '+money(num(d.amount),d.cur)+' от '+fd(d.start)+(d.end?' · вернуть до '+fd(d.end):'')+'</p>'+(d.rep&&d.rep.length?'<small>Возвраты: '+d.rep.map(r=>fd(r.date)+' — '+money(num(r.amt),d.cur)).join('; ')+'</small>':'')+'<br><button class="smallbtn" data-act="ddel" data-v="'+d.id+'">Удалить</button></div>').join(''):'<p class="empty">Займов пока нет.</p>'}
 /* ---------- Сейф: наличные дома ---------- */
 const SK=o=>String(o.ts||0).padStart(15,'0')+o.id;
-function safeBal(upTo){const b={USD:0,KZT:0,RUB:0};(S.safe.ops||[]).forEach(o=>{if(upTo&&o.id==upTo)return;b[o.cur]=(b[o.cur]||0)+(o.type=='in'?1:-1)*num(o.amt)});Object.keys(b).forEach(c=>b[c]=Math.round(b[c]*100)/100);return b}
+function safeBal(upTo){const b={};SCURS.forEach(c=>b[c]=0);(S.safe.ops||[]).forEach(o=>{if(upTo&&o.id==upTo)return;b[o.cur]=(b[o.cur]||0)+(o.type=='in'?1:-1)*num(o.amt)});Object.keys(b).forEach(c=>b[c]=Math.round(b[c]*100)/100);return b}
 function pgSafe(){
- const p=P(),b=safeBal();const usd=b.USD+b.KZT/p.fx+(num(p.rub)?b.RUB/num(p.rub):0);
+ const p=P(),b=safeBal(),K=S.safe.kzt;const usd=b.USD+b.KZT/p.fx+(num(p.rub)?b.RUB/num(p.rub):0)+['TRY','GEL','CNY'].reduce((a,c)=>a+b[c]*num(K[c])/p.fx,0);
  const list=(S.safe.ops||[]).slice().sort((x,y)=>(y.date+SK(y))<(x.date+SK(x))?-1:1);
- const run={USD:0,KZT:0,RUB:0};const after={};(S.safe.ops||[]).slice().sort((x,y)=>(x.date+SK(x))<(y.date+SK(y))?-1:1).forEach(o=>{run[o.cur]+=(o.type=='in'?1:-1)*num(o.amt);after[o.id]=run[o.cur]});
+ const run={};SCURS.forEach(c=>run[c]=0);const after={};(S.safe.ops||[]).slice().sort((x,y)=>(x.date+SK(x))<(y.date+SK(y))?-1:1).forEach(o=>{run[o.cur]+=(o.type=='in'?1:-1)*num(o.amt);after[o.id]=run[o.cur]});
  return head('Сейф','Наличные деньги, которые хранятся дома')+
- '<div class="obmetrics">'+['USD','KZT','RUB'].map(c=>'<div class="box"><small>Наличные '+c+'</small><div class="balance-value">'+money(b[c],c)+'</div></div>').join('')+'<div class="box"><small>Всего в пересчёте</small><div class="balance-value">'+money(usd,'USD')+'</div><p class="sub">≈ '+money(usd*p.fx,'KZT')+' по курсу '+nf(p.fx,2)+NB+'₸'+(b.RUB&&!num(p.rub)?' · рубли не учтены: задайте курс RUB':'')+'</p></div></div>'+
- '<div class="box"><div class="rowbtns" style="margin:0 0 14px"><button class="accent" data-act="safein">'+ic('plus')+'Положить в сейф</button><button data-act="safeout">Взять из сейфа</button><button data-act="safecheck">Сверить остаток</button></div>'+
+ '<div class="obmetrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+SCURS.map(c=>'<div class="box"><small>Наличные '+c+' · '+SNAME[c]+'</small><div class="balance-value">'+money(b[c],c)+'</div></div>').join('')+'<div class="box"><small>Всего в пересчёте</small><div class="balance-value">'+money(usd,'USD')+'</div><p class="sub">≈ '+money(usd*p.fx,'KZT')+' по курсу '+nf(p.fx,2)+NB+'₸'+(b.RUB&&!num(p.rub)?' · рубли не учтены: задайте курс RUB':'')+(['TRY','GEL','CNY'].some(c=>b[c])?' · лира, лари и юань по курсу НБ РК'+(S.safe.kztAuto?' от '+fd(S.safe.kztAuto):' (ориентировочный, пока не обновлён)'):'')+'</p></div></div>'+
+ '<div class="box"><div class="rowbtns" style="margin:0 0 14px"><button class="accent" data-act="safein">'+ic('plus')+'Положить в сейф</button><button data-act="safeout">Взять из сейфа</button><button data-act="safecheck">Сверить остаток</button><button data-act="saferates">Курсы лиры, лари, юаня</button></div>'+
  (list.length?table(['Дата','Операция','Сумма','Остаток по валюте','Комментарий'],list.map(o=>tr([fd(o.date),o.type=='in'?'Положил':'Взял',(o.type=='in'?'+':'−')+money(num(o.amt),o.cur),money(after[o.id]||0,o.cur),esc(o.note||'')],'class="clk" data-act="safeop" data-v="'+o.id+'"'))):'<p class="sub">Записей пока нет. Нажмите «Положить в сейф» и внесите наличные, которые лежат дома.</p>')+
  '<p class="hint">Сейф ведётся отдельно от портфеля и не влияет на остатки денег в портфелях. Нажмите на строку, чтобы изменить или удалить запись.</p></div>'}
 function safeModal(kind,id){
  const old=id?S.safe.ops.find(x=>x.id==id):null;
  const t0=old?old.type:(kind=='out'?'out':'in');
  if(kind=='check'){const b=safeBal();
-  return modal('Сверить остаток сейфа',fields(fld('Валюта','cur','KZT',{opts:CURS})+fld('Фактически в сейфе','amt','',{num:1})+fld('Дата','date',today(),{type:'date'}))+'<p class="hint">Приложение добавит запись на разницу между учётным и фактическим остатком. Учётный остаток: '+CURS.map(c=>money(b[c],c)).join(' · ')+'.</p>',f=>{const a=num(f.amt);if(!(f.amt+'').trim()||a<0)return 'Введите фактическую сумму.';const cur=safeBal()[f.cur]||0,d=Math.round((a-cur)*100)/100;if(Math.abs(d)<0.005)return 'Остаток уже совпадает.';S.safe.ops.push({id:uid(),ts:Date.now(),date:f.date||today(),type:d>0?'in':'out',cur:f.cur,amt:Math.abs(d),note:'Сверка остатка'})},{save:'Применить'})}
- const body=fields(fld('Операция','type',t0=='in'?'Положил':'Взял',{opts:['Положил','Взял']})+fld('Дата','date',old?old.date:today(),{type:'date'})+fld('Валюта','cur',old?old.cur:'KZT',{opts:CURS})+fld('Сумма','amt',old?nf(num(old.amt),2):'',{num:1})+fld('Комментарий','note',old?old.note||'':'',{wide:1}))+(old?'<div class="rowbtns"><button type="button" data-act="safedel" data-v="'+old.id+'">Удалить запись</button></div>':'');
+  return modal('Сверить остаток сейфа',fields(fld('Валюта','cur','KZT',{opts:SCURS})+fld('Фактически в сейфе','amt','',{num:1})+fld('Дата','date',today(),{type:'date'}))+'<p class="hint">Приложение добавит запись на разницу между учётным и фактическим остатком. Учётный остаток: '+CURS.map(c=>money(b[c],c)).join(' · ')+'.</p>',f=>{const a=num(f.amt);if(!(f.amt+'').trim()||a<0)return 'Введите фактическую сумму.';const cur=safeBal()[f.cur]||0,d=Math.round((a-cur)*100)/100;if(Math.abs(d)<0.005)return 'Остаток уже совпадает.';S.safe.ops.push({id:uid(),ts:Date.now(),date:f.date||today(),type:d>0?'in':'out',cur:f.cur,amt:Math.abs(d),note:'Сверка остатка'})},{save:'Применить'})}
+ const body=fields(fld('Операция','type',t0=='in'?'Положил':'Взял',{opts:['Положил','Взял']})+fld('Дата','date',old?old.date:today(),{type:'date'})+fld('Валюта','cur',old?old.cur:'KZT',{opts:SCURS})+fld('Сумма','amt',old?nf(num(old.amt),2):'',{num:1})+fld('Комментарий','note',old?old.note||'':'',{wide:1}))+(old?'<div class="rowbtns"><button type="button" data-act="safedel" data-v="'+old.id+'">Удалить запись</button></div>':'');
  modal(old?'Изменить запись сейфа':(t0=='in'?'Положить в сейф':'Взять из сейфа'),body,f=>{
   const a=num(f.amt);if(a<=0)return 'Введите сумму.';const type=f.type=='Положил'?'in':'out';
   const rec={id:old?old.id:uid(),ts:old?old.ts:Date.now(),date:f.date||today(),type:type,cur:f.cur,amt:a,note:(f.note||'').trim()};
-  const probe=S.safe.ops.filter(x=>!old||x.id!=old.id).concat([rec]);const chk={USD:0,KZT:0,RUB:0};probe.slice().sort((x,y)=>(x.date+SK(x))<(y.date+SK(y))?-1:1).forEach(o=>{chk[o.cur]+=(o.type=='in'?1:-1)*num(o.amt);if(chk[o.cur]<-0.005)chk.bad=o.cur});
+  const probe=S.safe.ops.filter(x=>!old||x.id!=old.id).concat([rec]);const chk={};SCURS.forEach(c=>chk[c]=0);probe.slice().sort((x,y)=>(x.date+SK(x))<(y.date+SK(y))?-1:1).forEach(o=>{chk[o.cur]+=(o.type=='in'?1:-1)*num(o.amt);if(chk[o.cur]<-0.005)chk.bad=o.cur});
   if(chk.bad)return 'В сейфе недостаточно '+chk.bad+' на '+fd(rec.date)+'. Проверьте сумму и дату.';
   if(old)S.safe.ops[S.safe.ops.indexOf(old)]=rec;else S.safe.ops.push(rec)})}
 function pgDebts(){
@@ -761,7 +765,7 @@ function ftxt(url,enc){const ac=new AbortController();const t=setTimeout(()=>ac.
 const p2=n=>('0'+n).slice(-2);
 function parseNBK(xml){const d=new DOMParser().parseFromString(xml,'text/xml');const o={};
  d.querySelectorAll('item').forEach(it=>{const c=(it.querySelector('title')||{}).textContent,v=parseFloat(((it.querySelector('description')||{}).textContent||'').replace(',','.')),q=parseFloat((it.querySelector('quant')||{}).textContent)||1;if(c&&v>0)o[c.trim()]=v/q});
- return o.USD>0&&o.RUB>0?{KZT_USD:o.USD,KZT_RUB:o.RUB}:null}
+ return o.USD>0&&o.RUB>0?{KZT_USD:o.USD,KZT_RUB:o.RUB,X:{TRY:o.TRY,GEL:o.GEL,CNY:o.CNY}}:null}
 function getNBK(){const tryDay=k=>{if(k>4)return Promise.reject(new Error('нет данных НБ РК'));const dt=new Date(Date.now()-k*864e5);
   const ds=p2(dt.getDate())+'.'+p2(dt.getMonth()+1)+'.'+dt.getFullYear(),iso=dt.getFullYear()+'-'+p2(dt.getMonth()+1)+'-'+p2(dt.getDate());
   return ftxt('https://nationalbank.kz/rss/get_rates.cfm?fdate='+ds).then(x=>{const r=parseNBK(x);if(!r)throw 0;r.date=iso;return r}).catch(e=>k>=4?Promise.reject(e):tryDay(k+1))};
@@ -776,7 +780,7 @@ function refreshRates(manual){
  return Promise.all([getNBK().then(v=>v,e=>null),getCBR().then(v=>v,e=>null)]).then(res=>{
   const n=res[0],c=res[1],R=S.rates;
   if(!n&&!c){R.status='Нет связи с НБ РК и ЦБ РФ — применён последний сохранённый курс от '+fd(R.date);if(manual)toast('Нет связи с источниками курсов. Использован последний сохранённый курс от '+fd(R.date));save();return}
-  if(n){R.KZT_USD=n.KZT_USD;R.KZT_RUB=n.KZT_RUB;R.date=n.date}
+  if(n){R.KZT_USD=n.KZT_USD;R.KZT_RUB=n.KZT_RUB;R.date=n.date;if(n.X){const K=S.safe.kzt;['TRY','GEL','CNY'].forEach(c=>{if(n.X[c]>0){K[c]=n.X[c];S.safe.kztAuto=n.date}})}}
   if(c)R.USD_RUB=c.USD_RUB;else if(n)R.USD_RUB=n.KZT_USD/n.KZT_RUB;
   R.src=(n?'НБ РК':'сохр. НБ РК')+' · '+(c?c.src:n?'ЦБ РФ недоступен, RUB по кросс-курсу НБ РК':'ЦБ РФ');
   R.at=new Date().toISOString();R.status='Обновлено '+new Date().toLocaleString('ru-RU')+' · '+R.src;
@@ -885,11 +889,12 @@ document.addEventListener('click',e=>{
  case 'addloan':loanModal(v);break;
  case 'ldel':S.loans=S.loans.filter(l=>l.id!=v);save();draw();break;
  case 'adddebt':debtModal(v);break;
+ case 'saferates':{const K=S.safe.kzt;modal('Курсы для сейфа, ₸ за 1 единицу',fields(fld('Турецкая лира (TRY)','TRY',nf(K.TRY,4),{num:1})+fld('Грузинский лари (GEL)','GEL',nf(K.GEL,4),{num:1})+fld('Китайский юань (CNY)','CNY',nf(K.CNY,4),{num:1}))+'<p class="hint">Нужны только для строки «Всего в пересчёте». Курсы НБ РК подставляются автоматически при запуске и обновлении курсов; здесь их можно задать вручную.</p>',f=>{if(['TRY','GEL','CNY'].some(c=>num(f[c])<=0))return 'Укажите курсы больше нуля.';['TRY','GEL','CNY'].forEach(c=>K[c]=num(f[c]))});break}
  case 'safein':safeModal('in');break;
  case 'safeout':safeModal('out');break;
  case 'safecheck':safeModal('check');break;
  case 'safeop':safeModal('',v);break;
- case 'safedel':{const o=S.safe.ops.find(x=>x.id==v);if(!o)break;const rest=S.safe.ops.filter(x=>x.id!=v);const chk={USD:0,KZT:0,RUB:0};let bad='';rest.slice().sort((x,y)=>(x.date+SK(x))<(y.date+SK(y))?-1:1).forEach(q=>{chk[q.cur]+=(q.type=='in'?1:-1)*num(q.amt);if(chk[q.cur]<-0.005)bad=q.cur});if(bad){toast('Нельзя удалить: остаток '+bad+' в сейфе уйдёт в минус.');break}S.safe.ops=rest;M.close();save();draw();toast('Запись удалена');break}
+ case 'safedel':{const o=S.safe.ops.find(x=>x.id==v);if(!o)break;const rest=S.safe.ops.filter(x=>x.id!=v);const chk={};SCURS.forEach(c=>chk[c]=0);let bad='';rest.slice().sort((x,y)=>(x.date+SK(x))<(y.date+SK(y))?-1:1).forEach(q=>{chk[q.cur]+=(q.type=='in'?1:-1)*num(q.amt);if(chk[q.cur]<-0.005)bad=q.cur});if(bad){toast('Нельзя удалить: остаток '+bad+' в сейфе уйдёт в минус.');break}S.safe.ops=rest;M.close();save();draw();toast('Запись удалена');break}
  case 'repay':repayModal(v);break;
  case 'ddel':S.debts=S.debts.filter(d=>d.id!=v);save();draw();break;
  case 'registry':jsonModal('Общий реестр обязательств',JSON.stringify({loans:S.loans,debts:S.debts},null,2),'Скачивание файлов в этом окне недоступно — скопируйте JSON.');break;
