@@ -35,7 +35,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.6.0';
+const APP_VER='1.7.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -56,6 +56,7 @@ const pct=(n,d=2)=>nf(n,d)+'%';
 const sgn=(n,fmt)=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
 
 const ICO={
+safe:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5V10M12 14v1.5M8.5 12H10M14 12h1.5M7 20v1M17 20v1"/>',
 menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',
 wallet:'<path d="M4 7a2 2 0 0 1 2-2h11v3"/><path d="M4 7v10a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H6a2 2 0 0 1-2-2"/><circle cx="16" cy="13.5" r="1"/>',
@@ -118,6 +119,7 @@ function loadState(key,fresh){let T=base();
  try{const raw=localStorage.getItem(key);if(raw){const o=JSON.parse(raw);if(o&&o.pf&&o.pf.length)T=Object.assign(base(),o)}else if(fresh){T.pf=[blank('Основной портфель')]}}catch(e){}
  if(!T.rates||!(T.rates.KZT_USD>0))T.rates=Object.assign({auto:true},RATES_BUILTIN);
  if(!Array.isArray(T.hide))T.hide=[];
+ if(!T.safe||!Array.isArray(T.safe.ops))T.safe={ops:[]};
  return T}
 let S=loadState(KEY);
 Object.assign(RATES_TODAY,{date:S.rates.date,KZT_USD:S.rates.KZT_USD,KZT_RUB:S.rates.KZT_RUB});
@@ -179,11 +181,11 @@ function sched(l){
 
 /* ---------- каркас ---------- */
 const NAV=[
- ['g','ПОРТФЕЛЬ'],[0,'Обзор','home'],[1,'Портфель','brief'],[2,'Инструменты','chart'],[3,'Календарь выплат','cal'],[15,'Дивиденды и купоны','coin'],[13,'Конвертер валют','swap'],
+ ['g','ПОРТФЕЛЬ'],[0,'Обзор','home'],[1,'Портфель','brief'],[2,'Инструменты','chart'],[3,'Календарь выплат','cal'],[15,'Дивиденды и купоны','coin'],[13,'Конвертер валют','swap'],[17,'Сейф','safe'],
  ['g','ПЛАНИРОВАНИЕ'],[4,'Сценарии','spark'],[5,'Ипотека','home'],[16,'Аренда','key'],[6,'Журнал решений','book'],[7,'Наблюдения','eye'],
  ['g','ОБЯЗАТЕЛЬСТВА'],[9,'Кредит','card'],[10,'Рассрочка','bag'],[11,'Автокредит','car'],[12,'Долги','users'],
  ['d'],[14,'Настройки','gear'],[8,'Источники','link']];
-const TITLES={0:'Обзор',1:'Портфель',2:'Инструменты',3:'Календарь выплат',4:'Сценарии',5:'Ипотека',6:'Журнал решений',7:'Наблюдения',8:'Источники',9:'Кредит',10:'Рассрочка',11:'Автокредит',12:'Долги',13:'Конвертер валют',14:'Настройки',15:'Дивиденды и купоны',16:'Аренда'};
+const TITLES={0:'Обзор',1:'Портфель',2:'Инструменты',3:'Календарь выплат',4:'Сценарии',5:'Ипотека',6:'Журнал решений',7:'Наблюдения',8:'Источники',9:'Кредит',10:'Рассрочка',11:'Автокредит',12:'Долги',13:'Конвертер валют',14:'Настройки',15:'Дивиденды и купоны',16:'Аренда',17:'Сейф'};
 function renderSide(){
  let h='<div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg></span>Капитал</div>';
  const hid=S.hide||[];let pend='';
@@ -371,6 +373,30 @@ function debtOut(d){return Math.max(num(d.amount)-(d.rep||[]).reduce((s,r)=>s+nu
 function debtList(dir){
  const l=S.debts.filter(d=>d.dir==dir);
  return l.length?l.map(d=>'<div class="debtitem"><div class="between"><h3>'+esc(d.name)+'</h3><b>'+money(debtOut(d),d.cur)+'</b></div><p class="sub">Займ '+money(num(d.amount),d.cur)+' от '+fd(d.start)+(d.end?' · вернуть до '+fd(d.end):'')+'</p>'+(d.rep&&d.rep.length?'<small>Возвраты: '+d.rep.map(r=>fd(r.date)+' — '+money(num(r.amt),d.cur)).join('; ')+'</small>':'')+'<br><button class="smallbtn" data-act="ddel" data-v="'+d.id+'">Удалить</button></div>').join(''):'<p class="empty">Займов пока нет.</p>'}
+/* ---------- Сейф: наличные дома ---------- */
+const SK=o=>String(o.ts||0).padStart(15,'0')+o.id;
+function safeBal(upTo){const b={USD:0,KZT:0,RUB:0};(S.safe.ops||[]).forEach(o=>{if(upTo&&o.id==upTo)return;b[o.cur]=(b[o.cur]||0)+(o.type=='in'?1:-1)*num(o.amt)});Object.keys(b).forEach(c=>b[c]=Math.round(b[c]*100)/100);return b}
+function pgSafe(){
+ const p=P(),b=safeBal();const usd=b.USD+b.KZT/p.fx+(num(p.rub)?b.RUB/num(p.rub):0);
+ const list=(S.safe.ops||[]).slice().sort((x,y)=>(y.date+SK(y))<(x.date+SK(x))?-1:1);
+ const run={USD:0,KZT:0,RUB:0};const after={};(S.safe.ops||[]).slice().sort((x,y)=>(x.date+SK(x))<(y.date+SK(y))?-1:1).forEach(o=>{run[o.cur]+=(o.type=='in'?1:-1)*num(o.amt);after[o.id]=run[o.cur]});
+ return head('Сейф','Наличные деньги, которые хранятся дома')+
+ '<div class="obmetrics">'+['USD','KZT','RUB'].map(c=>'<div class="box"><small>Наличные '+c+'</small><div class="balance-value">'+money(b[c],c)+'</div></div>').join('')+'<div class="box"><small>Всего в пересчёте</small><div class="balance-value">'+money(usd,'USD')+'</div><p class="sub">≈ '+money(usd*p.fx,'KZT')+' по курсу '+nf(p.fx,2)+NB+'₸'+(b.RUB&&!num(p.rub)?' · рубли не учтены: задайте курс RUB':'')+'</p></div></div>'+
+ '<div class="box"><div class="rowbtns" style="margin:0 0 14px"><button class="accent" data-act="safein">'+ic('plus')+'Положить в сейф</button><button data-act="safeout">Взять из сейфа</button><button data-act="safecheck">Сверить остаток</button></div>'+
+ (list.length?table(['Дата','Операция','Сумма','Остаток по валюте','Комментарий'],list.map(o=>tr([fd(o.date),o.type=='in'?'Положил':'Взял',(o.type=='in'?'+':'−')+money(num(o.amt),o.cur),money(after[o.id]||0,o.cur),esc(o.note||'')],'class="clk" data-act="safeop" data-v="'+o.id+'"'))):'<p class="sub">Записей пока нет. Нажмите «Положить в сейф» и внесите наличные, которые лежат дома.</p>')+
+ '<p class="hint">Сейф ведётся отдельно от портфеля и не влияет на остатки денег в портфелях. Нажмите на строку, чтобы изменить или удалить запись.</p></div>'}
+function safeModal(kind,id){
+ const old=id?S.safe.ops.find(x=>x.id==id):null;
+ const t0=old?old.type:(kind=='out'?'out':'in');
+ if(kind=='check'){const b=safeBal();
+  return modal('Сверить остаток сейфа',fields(fld('Валюта','cur','KZT',{opts:CURS})+fld('Фактически в сейфе','amt','',{num:1})+fld('Дата','date',today(),{type:'date'}))+'<p class="hint">Приложение добавит запись на разницу между учётным и фактическим остатком. Учётный остаток: '+CURS.map(c=>money(b[c],c)).join(' · ')+'.</p>',f=>{const a=num(f.amt);if(!(f.amt+'').trim()||a<0)return 'Введите фактическую сумму.';const cur=safeBal()[f.cur]||0,d=Math.round((a-cur)*100)/100;if(Math.abs(d)<0.005)return 'Остаток уже совпадает.';S.safe.ops.push({id:uid(),ts:Date.now(),date:f.date||today(),type:d>0?'in':'out',cur:f.cur,amt:Math.abs(d),note:'Сверка остатка'})},{save:'Применить'})}
+ const body=fields(fld('Операция','type',t0=='in'?'Положил':'Взял',{opts:['Положил','Взял']})+fld('Дата','date',old?old.date:today(),{type:'date'})+fld('Валюта','cur',old?old.cur:'KZT',{opts:CURS})+fld('Сумма','amt',old?nf(num(old.amt),2):'',{num:1})+fld('Комментарий','note',old?old.note||'':'',{wide:1}))+(old?'<div class="rowbtns"><button type="button" data-act="safedel" data-v="'+old.id+'">Удалить запись</button></div>':'');
+ modal(old?'Изменить запись сейфа':(t0=='in'?'Положить в сейф':'Взять из сейфа'),body,f=>{
+  const a=num(f.amt);if(a<=0)return 'Введите сумму.';const type=f.type=='Положил'?'in':'out';
+  const rec={id:old?old.id:uid(),ts:old?old.ts:Date.now(),date:f.date||today(),type:type,cur:f.cur,amt:a,note:(f.note||'').trim()};
+  const probe=S.safe.ops.filter(x=>!old||x.id!=old.id).concat([rec]);const chk={USD:0,KZT:0,RUB:0};probe.slice().sort((x,y)=>(x.date+SK(x))<(y.date+SK(y))?-1:1).forEach(o=>{chk[o.cur]+=(o.type=='in'?1:-1)*num(o.amt);if(chk[o.cur]<-0.005)chk.bad=o.cur});
+  if(chk.bad)return 'В сейфе недостаточно '+chk.bad+' на '+fd(rec.date)+'. Проверьте сумму и дату.';
+  if(old)S.safe.ops[S.safe.ops.indexOf(old)]=rec;else S.safe.ops.push(rec)})}
 function pgDebts(){
  const sum=dir=>S.debts.filter(d=>d.dir==dir).reduce((s,d)=>{const p=P();const o=debtOut(d);return s+(d.cur=='KZT'?o:d.cur=='USD'?o*p.fx:o*(num(p.rub)?p.fx/num(p.rub):0))},0);
  const a=sum('in'),b=sum('out');
@@ -446,7 +472,7 @@ function pgRent(){
  '<div class="box"><div class="between"><h2>Платежи арендатора</h2><label class="line"><input type="checkbox" data-act="rdep"'+(r.depOk?' checked':'')+'> Депозит '+money(num(r.depositDue),'KZT')+' получен</label></div>'+
  table(['Месяц','Аренда','Коммунальные','Оплачено'],ms.map(m=>tr([m.slice(5)+'.'+m.slice(0,4),money(num(r.rate),'KZT'),money(num(r.utilities),'KZT'),'<input type="checkbox" data-act="rpaid" data-v="'+m+'"'+(r.paid&&r.paid[m]?' checked':'')+'>'])))+'</div>'}
 
-const PAGES={0:pgOverview,1:pgPortfolio,2:pgInstruments,3:pgCalendar,4:pgScen,5:pgMortgage,6:()=>pgNotes('journal','Журнал решений','Решения и изменения инвестиционной стратегии','Записи'),7:()=>pgNotes('notes','Наблюдения','История событий и источников','События'),8:pgSources,9:()=>pgLoan('credit'),10:()=>pgLoan('installment'),11:()=>pgLoan('auto'),12:pgDebts,13:pgConv,14:pgSettings,15:pgDividends,16:pgRent};
+const PAGES={0:pgOverview,1:pgPortfolio,2:pgInstruments,3:pgCalendar,4:pgScen,5:pgMortgage,6:()=>pgNotes('journal','Журнал решений','Решения и изменения инвестиционной стратегии','Записи'),7:()=>pgNotes('notes','Наблюдения','История событий и источников','События'),8:pgSources,9:()=>pgLoan('credit'),10:()=>pgLoan('installment'),11:()=>pgLoan('auto'),12:pgDebts,13:pgConv,14:pgSettings,17:pgSafe,15:pgDividends,16:pgRent};
 function draw(){renderSide();renderTop();$('#app').innerHTML=PAGES[S.page]();fmtAll($('#app'));document.body.classList.remove('menu')}
 window.go=function(n){S.page=n;save();draw();window.scrollTo(0,0)};
 window.accounts=function(){
@@ -859,6 +885,11 @@ document.addEventListener('click',e=>{
  case 'addloan':loanModal(v);break;
  case 'ldel':S.loans=S.loans.filter(l=>l.id!=v);save();draw();break;
  case 'adddebt':debtModal(v);break;
+ case 'safein':safeModal('in');break;
+ case 'safeout':safeModal('out');break;
+ case 'safecheck':safeModal('check');break;
+ case 'safeop':safeModal('',v);break;
+ case 'safedel':{const o=S.safe.ops.find(x=>x.id==v);if(!o)break;const rest=S.safe.ops.filter(x=>x.id!=v);const chk={USD:0,KZT:0,RUB:0};let bad='';rest.slice().sort((x,y)=>(x.date+SK(x))<(y.date+SK(y))?-1:1).forEach(q=>{chk[q.cur]+=(q.type=='in'?1:-1)*num(q.amt);if(chk[q.cur]<-0.005)bad=q.cur});if(bad){toast('Нельзя удалить: остаток '+bad+' в сейфе уйдёт в минус.');break}S.safe.ops=rest;M.close();save();draw();toast('Запись удалена');break}
  case 'repay':repayModal(v);break;
  case 'ddel':S.debts=S.debts.filter(d=>d.id!=v);save();draw();break;
  case 'registry':jsonModal('Общий реестр обязательств',JSON.stringify({loans:S.loans,debts:S.debts},null,2),'Скачивание файлов в этом окне недоступно — скопируйте JSON.');break;
