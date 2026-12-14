@@ -35,7 +35,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.5.1';
+const APP_VER='1.5.2';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -202,12 +202,30 @@ const M=$('#modal');
 function fld(label,name,val,o){o=o||{};let inp;
  if(o.opts)inp='<select name="'+name+'">'+o.opts.map(x=>'<option'+(x==val?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>';
  else if(o.area)inp='<textarea name="'+name+'" rows="4">'+esc(val)+'</textarea>';
- else inp='<input type="'+(o.type||'text')+'" name="'+name+'" value="'+esc(val)+'"'+(o.num?' data-num="1" inputmode="decimal"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+'>';
+ else inp='<input type="'+(o.type||'text')+'" name="'+name+'" value="'+esc(val)+'"'+(o.num?' data-num="1" inputmode="decimal" autocomplete="off"'+(o.int?' data-int="1"':''):'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+'>';
  return '<label'+(o.wide?' class="wide"':'')+'>'+esc(label)+inp+'</label>'}
+/* ---------- числовые поля: разделители тысяч и десятичная запятая («1 000,00») ---------- */
+function grp(d){return d.replace(/\B(?=(\d{3})+(?!\d))/g,NB)}
+function fmtTyping(el){
+ const v=el.value;let pos=el.selectionStart==null?v.length:el.selectionStart;
+ const sig=c=>/[\d,.]/.test(c);let cnt=0;for(let i=0;i<pos;i++)if(sig(v[i]))cnt++;
+ const neg=/^\s*-/.test(v);let t=v.replace(/[^\d,.]/g,'').replace(/\./g,',');
+ const k=t.indexOf(',');let ip=k<0?t:t.slice(0,k),dp=k<0?null:t.slice(k+1).replace(/,/g,'').slice(0,el.dataset.int?0:6);
+ ip=ip.replace(/^0+(?=\d)/,'');
+ let out=(neg?'-':'')+grp(ip)+(dp!==null&&!el.dataset.int?','+dp:'');
+ if(out===v)return;el.value=out;
+ let n=0,np=0;if(neg)n=0;for(np=0;np<out.length&&n<cnt;np++)if(sig(out[np]))n++;
+ try{el.setSelectionRange(np,np)}catch(e){}}
+function fmtFinal(el){
+ const raw=el.value.trim();if(!raw)return;if(!/^-?[\d\s\u00a0\u202f.,]+$/.test(raw))return;
+ const n=num(raw);const d=el.dataset.int?0:2;
+ el.value=n.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:el.dataset.int?0:6,useGrouping:true}).replace(/[\u00a0\u202f ]/g,NB)}
+function fmtAll(root){(root||document).querySelectorAll('input[data-num]').forEach(fmtFinal)}
 function modal(title,body,onSave,o){o=o||{};
  M.className=o.cls||'';
  M.innerHTML='<form id="mf"><div class="between modalhead"><h2>'+esc(title)+'</h2><button type="button" class="smallbtn" data-act="close" aria-label="Закрыть">'+ic('x')+'</button></div>'+body+'<p class="err" id="merr"></p>'+(onSave?'<div class="sectiongap"><button class="accent" type="submit">'+(o.save||'Сохранить')+'</button></div>':'')+'</form>';
  $('#mf').onsubmit=e=>{e.preventDefault();if(!onSave)return;const f=Object.fromEntries(new FormData(e.target));const r=onSave(f);if(r){$('#merr').textContent=r;return}M.close();save();draw()};
+ fmtAll(M);
  if(!M.open)M.showModal()}
 const fields=h=>'<div class="fields">'+h+'</div>';
 
@@ -318,7 +336,7 @@ function pgScen(){
  const s=S.scen;
  return head('Сценарии','Модель накоплений на долгом горизонте')+
  '<div class="grid"><div class="box"><h2>Параметры сценария</h2><div class="fields sectiongap" data-live="scen">'+
- fld('Горизонт, лет','years',s.years,{num:1})+fld('Пополнение в месяц, ₸','add',s.add,{num:1})+fld('Курс будущих пополнений, ₸/$','rate',s.rate,{num:1})+fld('Риск-профиль','risk',s.risk,{opts:['Умеренный','Повышенный','Консервативный']})+
+ fld('Горизонт, лет','years',s.years,{num:1,int:1})+fld('Пополнение в месяц, ₸','add',s.add,{num:1})+fld('Курс будущих пополнений, ₸/$','rate',s.rate,{num:1})+fld('Риск-профиль','risk',s.risk,{opts:['Умеренный','Повышенный','Консервативный']})+
  fld('Просадка рисковой части, %','dd',s.dd,{num:1})+fld('Доля доходных бумаг, %','share',s.share,{num:1})+fld('Рост цены рисковых бумаг, %/год','growth',s.growth,{num:1})+fld('Выплаты доходных бумаг, %/год','div',s.div,{num:1})+fld('Реинвестирование','re',s.re,{opts:['Да','Нет']})+'</div></div>'+
  '<div id="scres">'+scenRes()+'</div></div>'+
  '<p class="hint">Расчёт по заданным допущениям.</p><p class="hint" style="margin-top:6px">Модельные веса рисковой части: 30%, 60% и 80% для консервативного, умеренного и повышенного профилей. Просадка применяется один раз к начальной рисковой части. Рост цены взвешен по риск-профилю, выплаты — по доле доходных бумаг. Пополнения в конце месяца. Налоги, комиссии и инфляция исключены.</p>'}
@@ -346,7 +364,7 @@ function mortRes(){
 function pgMortgage(){
  const m=S.mort;
  return head('Ипотека','Расчёт досрочного погашения в тенге')+'<p class="sub" style="margin:-12px 0 16px">'+regBtn()+'</p>'+loanBlock('mortgage')+
- '<div class="box sectiongap"><h2>Калькулятор ипотеки в тенге</h2><div class="grid" style="margin-top:16px;margin-bottom:0"><div><h3>Условия ипотеки</h3><div class="fields sectiongap" data-live="mort">'+fld('Остаток долга, ₸','debt',m.debt,{num:1})+fld('Номинальная ставка, % годовых','apr',m.apr,{num:1})+fld('Оставшийся срок, месяцев','n',m.n,{num:1})+fld('Доплата каждый месяц, ₸','extra',m.extra,{num:1})+fld('Разовый взнос сейчас, ₸','once',m.once,{num:1})+'</div></div><div id="mres">'+mortRes()+'</div></div></div>'+
+ '<div class="box sectiongap"><h2>Калькулятор ипотеки в тенге</h2><div class="grid" style="margin-top:16px;margin-bottom:0"><div><h3>Условия ипотеки</h3><div class="fields sectiongap" data-live="mort">'+fld('Остаток долга, ₸','debt',m.debt,{num:1})+fld('Номинальная ставка, % годовых','apr',m.apr,{num:1})+fld('Оставшийся срок, месяцев','n',m.n,{num:1,int:1})+fld('Доплата каждый месяц, ₸','extra',m.extra,{num:1})+fld('Разовый взнос сейчас, ₸','once',m.once,{num:1})+'</div></div><div id="mres">'+mortRes()+'</div></div></div>'+
  '<p class="hint">Расчёт по аннуитету с сокращением срока. Разовый взнос уменьшает остаток до первого расчётного месяца. Проценты начисляются ежемесячно на остаток. Банковское округление, страховка и комиссии исключены.</p>'}
 
 function debtOut(d){return Math.max(num(d.amount)-(d.rep||[]).reduce((s,r)=>s+num(r.amt),0),0)}
@@ -429,7 +447,7 @@ function pgRent(){
  table(['Месяц','Аренда','Коммунальные','Оплачено'],ms.map(m=>tr([m.slice(5)+'.'+m.slice(0,4),money(num(r.rate),'KZT'),money(num(r.utilities),'KZT'),'<input type="checkbox" data-act="rpaid" data-v="'+m+'"'+(r.paid&&r.paid[m]?' checked':'')+'>'])))+'</div>'}
 
 const PAGES={0:pgOverview,1:pgPortfolio,2:pgInstruments,3:pgCalendar,4:pgScen,5:pgMortgage,6:()=>pgNotes('journal','Журнал решений','Решения и изменения инвестиционной стратегии','Записи'),7:()=>pgNotes('notes','Наблюдения','История событий и источников','События'),8:pgSources,9:()=>pgLoan('credit'),10:()=>pgLoan('installment'),11:()=>pgLoan('auto'),12:pgDebts,13:pgConv,14:pgSettings,15:pgDividends,16:pgRent};
-function draw(){renderSide();renderTop();$('#app').innerHTML=PAGES[S.page]();document.body.classList.remove('menu')}
+function draw(){renderSide();renderTop();$('#app').innerHTML=PAGES[S.page]();fmtAll($('#app'));document.body.classList.remove('menu')}
 window.go=function(n){S.page=n;save();draw();window.scrollTo(0,0)};
 window.accounts=function(){
  modal('Портфели','<div class="stack">'+S.pf.map((q,i)=>'<div class="between"><b>'+esc(q.name)+(i==S.pi?' <span class="chip">Текущий</span>':'')+'</b>'+(i==S.pi?'':'<button data-act="pick" data-v="'+i+'">Выбрать</button>')+'</div>').join('')+'<button data-act="newpf">'+ic('plus')+'Новый портфель</button></div>',null)};
@@ -606,7 +624,7 @@ function editOpModal(id){
   if(n.type=='Продажа'||n.type=='Погашение'){const i=p.ins.find(x=>x.name==n.name);if(!i||i.qty<n.qty-1e-9){effect(p,old,1);return 'Недостаточно бумаг для продажи.'}}
   effect(p,n,1);p.ops[p.ops.indexOf(old)]=n;
   if(!p.start||n.date<p.start)p.start=n.date});
- const swap=()=>{const form=$('#mf');const f=Object.fromEntries(new FormData(form));const o2=Object.assign({},old,{date:f.date,ref:f.ref,cur:f.cur||old.cur,name:f.name||old.name,qty:num(f.qty),amt:num(f.amt),fee:num(f.fee),fromCur:f.fromCur,fromAmt:num(f.fromAmt)});const tmp=document.createElement('div');tmp.innerHTML=opEditFields(f.type,o2,p);form.querySelector('.fields').replaceWith(tmp.firstElementChild);$('#mf [name=type]').addEventListener('change',swap)};
+ const swap=()=>{const form=$('#mf');const f=Object.fromEntries(new FormData(form));const o2=Object.assign({},old,{date:f.date,ref:f.ref,cur:f.cur||old.cur,name:f.name||old.name,qty:num(f.qty),amt:num(f.amt),fee:num(f.fee),fromCur:f.fromCur,fromAmt:num(f.fromAmt)});const tmp=document.createElement('div');tmp.innerHTML=opEditFields(f.type,o2,p);form.querySelector('.fields').replaceWith(tmp.firstElementChild);fmtAll(form);$('#mf [name=type]').addEventListener('change',swap)};
  $('#mf [name=type]').addEventListener('change',swap)}
 function opModal(def){
  const p=P();def=def||{};
@@ -636,7 +654,7 @@ function opModal(def){
    Object.assign(o,{type:f.type,name:i.name,cur:i.cur,amt:a})}
   p.ops.push(o);effect(p,o,1)
  });
- const swap=()=>{const form=$('#mf');const bd=body();const fl=form.querySelector('.fields'),hn=form.querySelector('.hint');const tmp=document.createElement('div');tmp.innerHTML=bd;fl.replaceWith(tmp.querySelector('.fields'));hn.replaceWith(tmp.querySelector('.hint'));wire()};
+ const swap=()=>{const form=$('#mf');const bd=body();const fl=form.querySelector('.fields'),hn=form.querySelector('.hint');const tmp=document.createElement('div');tmp.innerHTML=bd;fl.replaceWith(tmp.querySelector('.fields'));hn.replaceWith(tmp.querySelector('.hint'));fmtAll(form);wire()};
  const wire=()=>{$('#mf [name=type]').addEventListener('change',swap);const a=$('#mf [name=all]');if(a)a.addEventListener('change',swap)};
  wire()}
 function insModal(id){
@@ -700,7 +718,7 @@ function allocModal(){
  modal('Целевые доли',fields(fld('Акции, фонды и прочие бумаги, %','c0',p.alloc[0],{num:1,wide:1})+fld('Облигации, %','c1',p.alloc[1],{num:1,wide:1})+fld('Денежные средства, %','c2',p.alloc[2],{num:1,wide:1})),f=>{const a=[num(f.c0),num(f.c1),num(f.c2)];if(Math.round((a[0]+a[1]+a[2])*100)!=10000)return 'Сумма долей должна быть 100%.';p.alloc=a})}
 function planModal(){
  const p=P();const pl=p.plan||{month:today().slice(0,7),day:'9',amount:nf(p.goal||0,0),cur:'KZT'};
- modal('Ежемесячный план',fields(fld('Первый месяц','month',pl.month,{type:'month'})+fld('День месяца','day',pl.day,{num:1})+fld('Плановая сумма','amount',pl.amount,{num:1})+fld('Валюта','cur',pl.cur,{opts:['USD','KZT','RUB']}))+'<p class="hint">Если в месяце меньше дней, датой взноса будет последний день месяца.</p>',f=>{const d=Math.round(num(f.day));if(d<1||d>31)return 'День месяца — от 1 до 31.';if(num(f.amount)<=0)return 'Введите плановую сумму.';p.plan={month:f.month,day:String(d),amount:f.amount,cur:f.cur};if(f.cur=='KZT')p.goal=num(f.amount)})}
+ modal('Ежемесячный план',fields(fld('Первый месяц','month',pl.month,{type:'month'})+fld('День месяца','day',pl.day,{num:1,int:1})+fld('Плановая сумма','amount',pl.amount,{num:1})+fld('Валюта','cur',pl.cur,{opts:['USD','KZT','RUB']}))+'<p class="hint">Если в месяце меньше дней, датой взноса будет последний день месяца.</p>',f=>{const d=Math.round(num(f.day));if(d<1||d>31)return 'День месяца — от 1 до 31.';if(num(f.amount)<=0)return 'Введите плановую сумму.';p.plan={month:f.month,day:String(d),amount:f.amount,cur:f.cur};if(f.cur=='KZT')p.goal=num(f.amount)})}
 function noteModal(key){
  const t=key=='journal'?'Решение по стратегии':'Новое наблюдение';
  modal(t,fields(fld('Дата события','date',today(),{type:'date'})+fld('Ссылка на источник','url','',{type:'url'})+fld('Содержание','text','',{area:1,wide:1})),f=>{if(!f.text.trim())return 'Введите содержание.';S[key].push({id:uid(),date:f.date,url:f.url,text:f.text.trim()})})}
@@ -710,7 +728,7 @@ function loanModal(kind){
  if(kind=='credit'||kind=='mortgage')h+=fld(kind=='credit'?'Сумма кредита':'Стоимость / сумма ипотеки','price','',{num:1})+fld('Номинальная ставка, % годовых','apr','',{num:1});
  else if(kind=='installment')h+=fld('Стоимость покупки','price','',{num:1})+fld('Первоначальный взнос','down','0',{num:1});
  else h+=fld('Стоимость покупки','price','',{num:1})+fld('Первоначальный взнос','down','0',{num:1})+fld('Номинальная ставка, % годовых','apr','',{num:1});
- h+=fld('Срок, месяцев','months','',{num:1})+fld('Дата первого платежа','first',today(),{type:'date'});
+ h+=fld('Срок, месяцев','months','',{num:1,int:1})+fld('Дата первого платежа','first',today(),{type:'date'});
  modal('Новый договор · '+KIND[kind].t,fields(h),f=>{if(!f.name.trim())return 'Укажите название.';if(num(f.price)<=0)return 'Укажите сумму.';if(num(f.months)<1)return 'Укажите срок.';S.loans.push({id:uid(),kind:kind,name:f.name.trim(),cur:f.cur,price:num(f.price),down:num(f.down),apr:num(f.apr),months:Math.round(num(f.months)),first:f.first,paid:{}})})}
 function debtModal(dir){
  const t=dir=='in'?'Я взял в долг':'У меня взяли в долг',who=dir=='in'?'Кто дал вам в долг':'Кому вы дали в долг';
@@ -723,7 +741,7 @@ function repayModal(dir){
  modal(dir=='in'?'Я вернул долг':'Мне вернули долг',fields(fld('Человек','id',l[0].id,{wide:1,opts:[]}).replace('<select name="id"></select>','<select name="id">'+l.map(d=>'<option value="'+d.id+'">'+esc(d.name)+' — '+money(debtOut(d),d.cur)+'</option>').join('')+'</select>')+fld('Сумма возврата','amt','',{num:1})+fld('Дата','date',today(),{type:'date'})),f=>{const d=S.debts.find(x=>x.id==f.id);const a=num(f.amt);if(!d||a<=0)return 'Введите сумму.';if(a>debtOut(d)+1e-9)return 'Сумма больше остатка долга.';d.rep.push({date:f.date,amt:a})})}
 function rentModal(){
  const r=S.rent||{name:'',cost:'',tenant:'',start:today(),end:'',rate:'',depositDue:'',utilities:'0',day:'1'};
- modal('Карточка квартиры',fields(fld('Адрес или название квартиры','name',r.name,{wide:1})+fld('Стоимость покупки квартиры, ₸','cost',r.cost?nf(num(r.cost),0):'',{num:1})+fld('Арендатор','tenant',r.tenant)+fld('Начало договора','start',r.start,{type:'date'})+fld('Окончание договора','end',r.end,{type:'date'})+fld('Аренда в месяц, ₸','rate',r.rate?nf(num(r.rate),0):'',{num:1})+fld('Депозит по договору, ₸','depositDue',r.depositDue?nf(num(r.depositDue),0):'',{num:1})+fld('План коммунальных расходов в месяц, ₸','utilities',nf(num(r.utilities),0),{num:1})+fld('День платежа','day',r.day,{num:1})),f=>{if(!f.name.trim())return 'Укажите адрес или название.';if(num(f.cost)<=0)return 'Укажите стоимость покупки.';if(!f.start||!f.end||f.end<f.start)return 'Проверьте даты договора.';S.rent=Object.assign({paid:{},depOk:false},S.rent||{},{name:f.name.trim(),cost:num(f.cost),tenant:f.tenant,start:f.start,end:f.end,rate:num(f.rate),depositDue:num(f.depositDue),utilities:num(f.utilities),day:f.day})})}
+ modal('Карточка квартиры',fields(fld('Адрес или название квартиры','name',r.name,{wide:1})+fld('Стоимость покупки квартиры, ₸','cost',r.cost?nf(num(r.cost),0):'',{num:1})+fld('Арендатор','tenant',r.tenant)+fld('Начало договора','start',r.start,{type:'date'})+fld('Окончание договора','end',r.end,{type:'date'})+fld('Аренда в месяц, ₸','rate',r.rate?nf(num(r.rate),0):'',{num:1})+fld('Депозит по договору, ₸','depositDue',r.depositDue?nf(num(r.depositDue),0):'',{num:1})+fld('План коммунальных расходов в месяц, ₸','utilities',nf(num(r.utilities),0),{num:1})+fld('День платежа','day',r.day,{num:1,int:1})),f=>{if(!f.name.trim())return 'Укажите адрес или название.';if(num(f.cost)<=0)return 'Укажите стоимость покупки.';if(!f.start||!f.end||f.end<f.start)return 'Проверьте даты договора.';S.rent=Object.assign({paid:{},depOk:false},S.rent||{},{name:f.name.trim(),cost:num(f.cost),tenant:f.tenant,start:f.start,end:f.end,rate:num(f.rate),depositDue:num(f.depositDue),utilities:num(f.utilities),day:f.day})})}
 function jsonModal(title,txt,note){
  modal(title,'<p class="sub">'+note+'</p><textarea class="json sectiongap" id="jt" readonly>'+esc(txt)+'</textarea><div class="rowbtns"><button type="button" data-act="copyjt">Скопировать</button></div>',null)}
 function csvOps(p){return 'date;type;name;currency;amount;status\n'+p.ops.map(o=>[o.date,o.type,o.name,o.cur,o.amt,o.status].join(';')).join('\n')}
@@ -814,7 +832,8 @@ function live(t){
  if(k=='mort'){S.mort=v;$('#mres').innerHTML=mortRes()}
  if(k=='conv'){S.conv=v;$('#cres').innerHTML=convRes()}
  save()}
-document.addEventListener('focusout',e=>{const t=e.target;if(t.dataset&&t.dataset.num&&t.value.trim()){const n=num(t.value);if(/^-?[\d\s.,]+$/.test(t.value.trim()))t.value=nf(n,4)}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.num)fmtTyping(t)},true);
+document.addEventListener('focusout',e=>{const t=e.target;if(t.dataset&&t.dataset.num){fmtFinal(t);if(t.closest&&t.closest('[data-live]'))live(t)}});
 document.addEventListener('click',e=>{if(document.body.classList.contains('menu')&&!e.target.closest('aside')&&!e.target.closest('[data-act=menu]'))document.body.classList.remove('menu')},true);
 M.addEventListener('click',e=>{if(e.target===M)M.close()});
 draw();
