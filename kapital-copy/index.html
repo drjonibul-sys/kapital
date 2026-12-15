@@ -39,7 +39,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.9.0';
+const APP_VER='1.9.1';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -298,7 +298,7 @@ function pgOverview(){
  const structBox='<div class="box"><div class="between"><h2>Структура портфеля</h2><button class="textbtn" data-act="go" data-v="1">Подробнее '+ic('arrow')+'</button></div>'+bar+structTable(p)+'</div>';
  const payBox='<div class="box"><div class="between"><h2>Ближайшие выплаты</h2><button class="textbtn" data-act="go" data-v="3" aria-label="Календарь">'+ic('arrow')+'</button></div>'+(upc.length?upc.map(x=>payRow(x,p)).join(''):'<div class="empty">Выплат пока нет.</div>')+'</div>';
  const foot=p.demo?'<p class="sub" style="font-size:12px;margin-top:20px">Демонстрационные данные · Курс оценки 1 USD = '+nf(p.fx,2)+NB+'₸ · '+p.date+' <button class="textbtn" data-act="rates">Настроить</button></p>':'<p class="sub" style="font-size:12px;margin-top:20px">Курс оценки 1 USD = '+nf(p.fx,2)+NB+'₸ · '+p.date+' <button class="textbtn" data-act="rates">Настроить</button></p>';
- return head('Обзор портфеля',esc(p.name)+' · Капитал, доходность и структура ваших активов',pills(p))+cards+'<div class="grid">'+chart+goal+'</div>'+planCard(p)+'<div class="grid">'+structBox+payBox+'</div>'+foot}
+ return head('Обзор портфеля',esc(p.name)+' · Капитал, доходность и структура ваших активов',pills(p))+cards+payBox+'<div class="grid">'+chart+goal+'</div>'+planCard(p)+structBox+foot}
 
 /* ---------- Детальный состав портфеля: диаграммы учёта активов (из invest_dashboard_3) ---------- */
 const DBPAL=['#2563eb','#0284c7','#7c3aed','#059669','#0d9488','#ea580c','#f59e0b','#dc2626','#d97706','#db2777'];
