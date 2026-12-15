@@ -23,6 +23,10 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 .capital-up{color:#11754e}.capital-down{color:#ae362c}.payout-link{text-align:left;font:inherit;color:inherit;display:block;white-space:normal}.payout-link .big{display:block}
 /* копия: мелкие дополнения */
 .payout-link{border:0;background:none;padding:0;width:100%;justify-content:flex-start}.line.wrap{flex-wrap:wrap}textarea.json{width:100%;min-height:200px;font:12px/1.4 monospace;padding:10px;border:1px solid #cbd7d7;border-radius:7px}.note{margin-top:14px;color:#60777c;font-size:12px;line-height:1.5}.kv{display:grid;gap:4px}.sw{margin-bottom:14px}.rowbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.hint{font-size:12px;color:#60777c;margin-top:12px;line-height:1.45}.res .big{margin:10px 0 4px}.resgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-top:15px}.link{color:#126f60;text-decoration:none}.link:hover{text-decoration:underline}.prog{height:8px;border-radius:4px;background:#e4ecea;overflow:hidden;margin:10px 0}.prog i{display:block;height:100%;background:#187e66}.rtab{margin-top:12px}
+.dbd{display:block;margin:0 auto 8px;width:220px;height:220px}.dbl{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #e3eaea;font-size:13px}.dbl i{width:11px;height:11px;border-radius:50%;flex:none}.dbl .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dbl .m{color:#486367}
+.dbb{padding:8px 0;border-top:1px solid #e3eaea}.dbb .h{display:flex;justify-content:space-between;gap:6px;font-size:13px;margin-bottom:4px}.dbt{height:9px;margin-bottom:2px}.dbt i{display:block;height:9px;border-radius:0 4px 4px 0;min-width:2px}.dbc{font-size:12px;color:#486367}
+.dbv{display:grid;grid-template-columns:56px 1fr 118px;gap:6px;align-items:center;padding:6px 0;font-size:12px}.dbv .z{position:relative;height:14px}.dbv .z:before{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;width:1px;background:#94a3b8}.dbv .z i{position:absolute;top:0;height:14px}.dbv em{font-style:normal;text-align:right;font-weight:600}
+.dbu{color:#0f8a4b}.dbd2{color:#d61f45}@media(min-width:700px){.dbd{width:260px;height:260px}}
 .newtag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#dcefe8;color:#11754e;font-size:10px;font-weight:700;vertical-align:middle}.clk{cursor:pointer}.clk:hover td{background:#f4f9f7}.ver{margin:12px 5px 0;font-size:11px;color:#90abaa}.mrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #edf1f1}.mrow input{width:auto}.mgrp{font-size:11px;letter-spacing:1px;color:#718487;margin:14px 0 2px;font-weight:650}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -35,7 +39,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.8.1';
+const APP_VER='1.9.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -197,7 +201,7 @@ function renderSide(){
   if(n[0]=='g')pend='<div class="group">'+n[1]+'</div>';
   else if(n[0]=='d')pend='<div class="divider"></div>';
   else if(!hid.includes(n[0])||n[0]==14){h+=pend;pend='';h+='<button class="nav'+(S.page==n[0]?' active':'')+'" data-act="go" data-v="'+n[0]+'">'+ic(n[2])+n[1]+'</button>'}});
- h+='<div class="foot"><div class="profile" data-act="users" style="cursor:pointer"><span class="avatar">'+ic('user')+'</span><div>'+esc(curU().name)+'<small>'+(U.list.length>1?'Сменить пользователя':'Данные на этом устройстве')+'</small></div></div><div class="ver">ver.:'+APP_VER+'</div></div>';
+ h+='<div class="foot"><div class="profile" data-act="users" style="cursor:pointer"><span class="avatar">'+ic('user')+'</span><div>'+esc(curU().name)+'<small>'+(U.list.length>1?'Сменить пользователя':'Данные на этом устройстве')+'</small></div></div><div class="ver">ver. '+APP_VER+'</div></div>';
  $('#side').innerHTML=h}
 function renderTop(){
  $('#top').innerHTML='<div class="crumb"><button class="mobile" data-act="menu" aria-label="Меню">'+ic('menu')+'</button><button class="textbtn portfolio-switch" data-act="accounts" style="color:#167661;font-size:13px;font-weight:600">'+esc(P().name)+' ▾</button><span>/</span><strong>'+TITLES[S.page]+'</strong></div><div class="actions"><button class="accent" data-act="op">'+ic('plus')+'Операция</button></div>'}
@@ -296,6 +300,36 @@ function pgOverview(){
  const foot=p.demo?'<p class="sub" style="font-size:12px;margin-top:20px">Демонстрационные данные · Курс оценки 1 USD = '+nf(p.fx,2)+NB+'₸ · '+p.date+' <button class="textbtn" data-act="rates">Настроить</button></p>':'<p class="sub" style="font-size:12px;margin-top:20px">Курс оценки 1 USD = '+nf(p.fx,2)+NB+'₸ · '+p.date+' <button class="textbtn" data-act="rates">Настроить</button></p>';
  return head('Обзор портфеля',esc(p.name)+' · Капитал, доходность и структура ваших активов',pills(p))+cards+'<div class="grid">'+chart+goal+'</div>'+planCard(p)+'<div class="grid">'+structBox+payBox+'</div>'+foot}
 
+/* ---------- Детальный состав портфеля: диаграммы учёта активов (из invest_dashboard_3) ---------- */
+const DBPAL=['#2563eb','#0284c7','#7c3aed','#059669','#0d9488','#ea580c','#f59e0b','#dc2626','#d97706','#db2777'];
+function dbRows(p){
+ const rows=p.ins.filter(i=>num(i.qty)>0).map((i,k)=>{const q=num(i.qty),pr=num(i.price),cs=num(i.cost)>0?num(i.cost):pr;
+  const val=toU(p,q*pr,i.cur),inv=toU(p,q*cs,i.cur);
+  return{i:i,name:i.display||i.name,tk:i.name,q:q,price:pr,cost:cs,val:val,inv:inv,pl:val-inv,noCost:!(num(i.cost)>0),cat:i.cat}});
+ rows.sort((a,b)=>b.val-a.val);rows.forEach((r,k)=>r.col=DBPAL[k%DBPAL.length]);return rows}
+function dbDonut(items,center,sub){
+ const tot=items.reduce((s,x)=>s+x.v,0);let a=-Math.PI/2,h='';
+ items.forEach(x=>{const f=tot?x.v/tot:0;if(f<=0)return;const b=a+Math.min(f,0.9999)*2*Math.PI,big=b-a>Math.PI?1:0;
+  const P=(r,t)=>(110+r*Math.cos(t)).toFixed(2)+' '+(110+r*Math.sin(t)).toFixed(2);
+  h+='<path d="M'+P(105,a)+'A105 105 0 '+big+' 1 '+P(105,b)+'L'+P(64,b)+'A64 64 0 '+big+' 0 '+P(64,a)+'Z" fill="'+x.col+'" stroke="#fff" stroke-width="2"/>';
+  if(f>=0.05){const m=(a+b)/2;h+='<text x="'+(110+84*Math.cos(m)).toFixed(1)+'" y="'+(114+84*Math.sin(m)).toFixed(1)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">'+nf(f*100,1)+'%</text>'}
+  a=b});
+ return '<svg class="dbd" viewBox="0 0 220 220">'+h+'<text x="110" y="104" text-anchor="middle" font-size="12" fill="#486367">'+esc(sub)+'</text><text x="110" y="124" text-anchor="middle" font-size="14" font-weight="700" fill="#19363b">'+esc(center)+'</text></svg>'}
+function dbCharts(p){
+ const rows=dbRows(p);if(!rows.length)return '';
+ const tot=rows.reduce((s,r)=>s+r.val,0),inv=rows.reduce((s,r)=>s+r.inv,0),pl=tot-inv;
+ const sg=v=>v>0.004?'+':v<-0.004?'−':'',cl=v=>v>0.004?'dbu':v<-0.004?'dbd2':'',pc=(a,b)=>b?a/b*100:0,ab=v=>show(p,Math.abs(v));
+ let items=rows.map(r=>({label:r.name,col:r.col,v:r.val}));
+ if(items.length>DBPAL.length){const head=items.slice(0,DBPAL.length-1),rest=items.slice(DBPAL.length-1);head.push({label:'Прочие ('+rest.length+')',col:'#94a3b8',v:rest.reduce((s,x)=>s+x.v,0)});items=head}
+ const mx=Math.max.apply(null,rows.map(r=>Math.max(r.inv,r.val)))||1,mp=Math.max.apply(null,rows.map(r=>Math.abs(pc(r.pl,r.inv))))||1;
+ const noCost=rows.filter(r=>r.noCost).length;
+ let h='<div class="box"><h2>Детальный состав портфеля</h2><p class="sub">позиций: '+rows.length+' · вложено '+show(p,inv)+' · оценка '+show(p,tot)+' · <b class="'+cl(pl)+'">'+sg(pl)+nf(Math.abs(pc(pl,inv)),1)+'%</b></p>'+
+ (noCost?'<p class="hint">У позиций без средней цены покупки ('+noCost+') «вложено» принято равным текущей оценке, рост показан как 0. Добавьте покупки или правьте позицию.</p>':'')+'</div>';
+ h+='<div class="box"><h2>1. Доля каждой бумаги, %</h2>'+dbDonut(items,show(p,tot),'Портфель')+items.map(x=>'<div class="dbl"><i style="background:'+x.col+'"></i><span class="n">'+esc(x.label)+'</span><b>'+nf(pc(x.v,tot),1)+'%</b><span class="m">'+show(p,x.v)+'</span></div>').join('')+'</div>';
+ h+='<div class="box"><h2>2. Вложено и текущая оценка</h2><p class="sub">Серая полоса — вложено, цветная — сейчас</p>'+rows.map(r=>'<div class="dbb clk" data-act="editins" data-v="'+r.i.id+'"><div class="h"><b>'+esc(r.tk)+' <span class="muted">'+nf(r.q,4)+' шт.</span></b><span class="'+cl(r.pl)+'">'+sg(r.pl)+nf(Math.abs(pc(r.pl,r.inv)),1)+'%</span></div><div class="dbt"><i style="width:'+(r.inv/mx*100).toFixed(1)+'%;background:#9aa8bc"></i></div><div class="dbt"><i style="width:'+(r.val/mx*100).toFixed(1)+'%;background:'+r.col+'"></i></div><div class="dbc">Вложено '+show(p,r.inv)+' · сейчас <b>'+show(p,r.val)+'</b></div></div>').join('')+'</div>';
+ h+='<div class="box"><h2>3. Рост и просадка</h2>'+rows.map(r=>{const x=pc(r.pl,r.inv),w=Math.abs(x)/mp*50;return '<div class="dbv clk" data-act="editins" data-v="'+r.i.id+'"><b>'+esc(r.tk)+'</b><div class="z"><i style="'+(x>=0?'left:50%;border-radius:0 4px 4px 0;background:#0f8a4b':'right:50%;border-radius:4px 0 0 4px;background:#d61f45')+';width:'+w.toFixed(1)+'%"></i></div><em class="'+cl(r.pl)+'">'+sg(x)+nf(Math.abs(x),1)+'%<br>'+sg(r.pl)+ab(r.pl)+'</em></div>'}).join('')+'</div>';
+ h+='<div class="box"><h2>4. Детальная раскладка</h2>'+table(['Инструмент','Кол-во','Ср. цена','Цена','Доля','Вложено','Оценка','Рост / просадка','%'],rows.map(r=>tr(['<b>'+esc(r.tk)+'</b>',nf(r.q,4),money(r.cost,r.i.cur)+(r.noCost?'*':''),money(r.price,r.i.cur),nf(pc(r.val,tot),1)+'%',show(p,r.inv),show(p,r.val),'<span class="'+cl(r.pl)+'">'+sg(r.pl)+ab(r.pl)+'</span>','<span class="'+cl(r.pl)+'">'+sg(r.pl)+nf(Math.abs(pc(r.pl,r.inv)),1)+'%</span>'],'class="clk" data-act="editins" data-v="'+r.i.id+'"')).concat([tr(['<b>Итого</b>','','','','100%','<b>'+show(p,inv)+'</b>','<b>'+show(p,tot)+'</b>','<span class="'+cl(pl)+'">'+sg(pl)+ab(pl)+'</span>','<span class="'+cl(pl)+'">'+sg(pl)+nf(Math.abs(pc(pl,inv)),1)+'%</span>'])]))+(noCost?'<p class="hint">* средняя цена покупки неизвестна, принята текущая цена.</p>':'')+'</div>';
+ return h}
 function pgPortfolio(){
  const p=P(),dc=dcur(p);
  const rows=p.ins.filter(i=>i.qty>0||true).map(i=>tr([esc(i.display||i.name)+NEW(i),nf(i.qty,4),money(i.price,i.cur),show(p,toU(p,i.qty*i.price,i.cur))+' <button class="textbtn" data-act="editins" data-v="'+i.id+'">Изменить</button>']));
@@ -303,6 +337,7 @@ function pgPortfolio(){
  const cashBox=['USD','KZT','RUB'].map(c=>'<div class="box"><small>Свободные средства '+c+'</small><div class="balance-value">'+money(p.cash[c]||0,c)+'</div></div>').join('');
  return head('Портфель','Позиции, денежные остатки и целевые доли',pills(p))+
  '<div class="stack"><div class="box"><div class="between"><h2>Фактическая и целевая структура</h2><button data-act="alloc">Изменить цель</button></div>'+structTable(p)+'</div>'+
+ dbCharts(p)+
  '<div class="box"><div class="between"><h2>Мои позиции</h2><button data-act="addins">'+ic('plus')+'Позиция</button></div>'+(rows.length?table(['Инструмент','Количество','Цена','Стоимость'],rows):'<div class="empty">Позиций пока нет.</div>')+'</div>'+
  '<div class="assetgrid">'+cashBox+'</div>'+
  '<div class="box"><div class="between"><h2>Операции</h2></div>'+(ops.length?table(['Дата','Инструмент','Операция','Сумма','Статус'],ops):'<div class="empty">Операций пока нет.</div>')+'</div></div>'}
@@ -775,6 +810,20 @@ function getCBR(){
   d.querySelectorAll('Valute').forEach(e=>{if((e.querySelector('CharCode')||{}).textContent=='USD')v=parseFloat(e.querySelector('Value').textContent.replace(',','.'))/(parseFloat(e.querySelector('Nominal').textContent)||1)});
   if(!(v>0))throw new Error('нет USD');return{USD_RUB:v,src:'ЦБ РФ'}})
  .catch(()=>ftxt('https://www.cbr-xml-daily.ru/daily_json.js').then(x=>{const j=JSON.parse(x),u=j.Valute.USD;if(!(u.Value>0))throw new Error('нет USD');return{USD_RUB:u.Value/(u.Nominal||1),src:'ЦБ РФ (зеркало)'}}))}
+/* ---------- Обновление приложения из репозитория ---------- */
+const cmpVer=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let k=0;k<3;k++){if((a[k]||0)!=(b[k]||0))return(a[k]||0)>(b[k]||0)?1:-1}return 0};
+function doUpdate(ver){
+ toast('Обновляю до '+ver+'… данные сохранятся');
+ (navigator.serviceWorker?navigator.serviceWorker.getRegistration().then(r=>r?r.unregister():0):Promise.resolve()).then(()=>window.caches?caches.keys().then(k=>Promise.all(k.filter(x=>x.indexOf('kapital-copy-')==0).map(x=>caches.delete(x)))):0).then(()=>setTimeout(()=>location.replace(location.pathname+'?v='+ver),700))}
+function checkUpdate(manual){
+ if(!/^https?:$/.test(location.protocol)||!('serviceWorker' in navigator)){if(manual)toast('Автообновление работает в установленной версии (по адресу сайта). Сейчас установлена версия '+APP_VER);return}
+ if(!manual&&navigator.onLine===false)return;
+ if(!manual){try{if(sessionStorage.getItem('kc-upd-later'))return}catch(e){}}
+ if(manual)toast('Проверяю обновление на сервере…');
+ fetch('index.html?nocache='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{const m=/const APP_VER='([\d.]+)'/.exec(t);if(!m)throw 0;
+  if(cmpVer(m[1],APP_VER)>0){
+   modal('Доступно обновление','<p>Найдена версия <b>'+m[1]+'</b>, у вас установлена <b>'+APP_VER+'</b>. Установить сейчас или позже?</p><p class="hint">Ваши данные сохранятся. Обновление займёт несколько секунд.</p><div class="rowbtns"><button class="accent" type="button" data-act="updnow" data-v="'+m[1]+'">Установить сейчас</button><button type="button" data-act="updlater">Позже</button></div>',null);return}
+  if(manual)toast('Установлена актуальная версия '+APP_VER+' (на сервере '+m[1]+').')}).catch(()=>{if(manual)toast('Не удалось проверить обновления (нет интернета). Версия '+APP_VER+'.')})}
 function refreshRates(manual){
  if(!manual&&(!S.rates.auto||navigator.onLine===false))return Promise.resolve();
  return Promise.all([getNBK().then(v=>v,e=>null),getCBR().then(v=>v,e=>null)]).then(res=>{
@@ -907,12 +956,9 @@ document.addEventListener('click',e=>{
  case 'editop':editOpModal(v);break;
  case 'delop':{if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Точно удалить?';break}const o=p.ops.find(x=>x.id==v);if(o){effect(p,o,-1);p.ops=p.ops.filter(x=>x.id!=v)}M.close();save();draw();toast('Операция удалена');break}
  case 'menuall':S.hide=[];save();draw();break;
- case 'upd':if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol)){toast('Автообновление работает в установленной версии (по адресу сайта). Сейчас установлена версия '+APP_VER);break}
-  {toast('Проверяю обновление на сервере…');const cmp=(a,b)=>{a=a.split('.').map(Number);b=b.split('.').map(Number);for(let k=0;k<3;k++){if((a[k]||0)!=(b[k]||0))return(a[k]||0)>(b[k]||0)?1:-1}return 0};
-  fetch('index.html?nocache='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{const m=/const APP_VER='([\d.]+)'/.exec(t);if(!m)throw 0;
-   if(cmp(m[1],APP_VER)>0){toast('Найдена версия '+m[1]+' (у вас '+APP_VER+'). Обновляю, данные сохранятся…');
-    return(navigator.serviceWorker.getRegistration().then(r=>r?r.unregister():0)).then(()=>window.caches?caches.keys().then(k=>Promise.all(k.filter(x=>x.indexOf('kapital-copy-')==0).map(x=>caches.delete(x)))):0).then(()=>setTimeout(()=>location.replace(location.pathname+'?v='+m[1]),900))}
-   toast('Установлена актуальная версия '+APP_VER+' (на сервере '+m[1]+').')}).catch(()=>toast('Не удалось проверить обновления (нет интернета). Версия '+APP_VER+'.'))}break
+ case 'upd':checkUpdate(true);break
+ case 'updnow':doUpdate(v);break;
+ case 'updlater':try{sessionStorage.setItem('kc-upd-later','1')}catch(e){}M.close();toast('Напомню при следующем запуске.');break
  case 'dl':jsonModal('Снимок всех данных',JSON.stringify(S,null,2),'Скачивание файлов в этом окне недоступно — скопируйте JSON и сохраните его в файл.');break;
  case 'restore':modal('Восстановить из копии','<p class="sub">Вставьте JSON снимка или выберите файл. Текущие данные будут заменены.</p><input type="file" id="rf" accept=".json" class="sectiongap"><textarea class="json sectiongap" id="rt" name="json" placeholder="{ ... }"></textarea>',f=>{let o;try{o=JSON.parse(f.json)}catch(x){return 'Не удалось разобрать JSON.'}if(!o||!Array.isArray(o.pf)||!o.pf.length)return 'Это не снимок «Капитала».';S=Object.assign(base(),o);S.pi=0;toast('Данные восстановлены')},{save:'Восстановить'});$('#rf').addEventListener('change',async ev=>{const fl=ev.target.files[0];if(fl)$('#rt').value=await fl.text()});break;
  case 'broker':brokerModal(+v);break;
@@ -942,7 +988,7 @@ document.addEventListener('click',e=>{if(document.body.classList.contains('menu'
 M.addEventListener('click',e=>{if(e.target===M)M.close()});
 draw();
 if(U.list.length>1)usersPick();
-refreshRates(false);
+refreshRates(false);setTimeout(()=>checkUpdate(false),2500);
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 })();
 </script>
