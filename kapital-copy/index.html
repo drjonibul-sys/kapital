@@ -27,6 +27,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 .dbb{padding:8px 0;border-top:1px solid #e3eaea}.dbb .h{display:flex;justify-content:space-between;gap:6px;font-size:13px;margin-bottom:4px}.dbt{height:9px;margin-bottom:2px}.dbt i{display:block;height:9px;border-radius:0 4px 4px 0;min-width:2px}.dbc{font-size:12px;color:#486367}
 .dbv{display:grid;grid-template-columns:56px 1fr 118px;gap:6px;align-items:center;padding:6px 0;font-size:12px}.dbv .z{position:relative;height:14px}.dbv .z:before{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;width:1px;background:#94a3b8}.dbv .z i{position:absolute;top:0;height:14px}.dbv em{font-style:normal;text-align:right;font-weight:600}
 .dbu{color:#0f8a4b}.dbd2{color:#d61f45}@media(min-width:700px){.dbd{width:260px;height:260px}}
+.cashrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}.cashrow .box{padding:12px 14px;min-width:0}.cashrow .balance-value{font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:600px){.cashrow{gap:6px}.cashrow .box{padding:9px 8px}.cashrow .box small{font-size:10px;line-height:1.25;display:block}.cashrow .balance-value{font-size:14px}}
 .newtag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#dcefe8;color:#11754e;font-size:10px;font-weight:700;vertical-align:middle}.clk{cursor:pointer}.clk:hover td{background:#f4f9f7}.ver{margin:12px 5px 0;font-size:11px;color:#90abaa}.mrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #edf1f1}.mrow input{width:auto}.mgrp{font-size:11px;letter-spacing:1px;color:#718487;margin:14px 0 2px;font-weight:650}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -39,7 +40,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.9.1';
+const APP_VER='1.9.2';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -334,12 +335,11 @@ function pgPortfolio(){
  const p=P(),dc=dcur(p);
  const rows=p.ins.filter(i=>i.qty>0||true).map(i=>tr([esc(i.display||i.name)+NEW(i),nf(i.qty,4),money(i.price,i.cur),show(p,toU(p,i.qty*i.price,i.cur))+' <button class="textbtn" data-act="editins" data-v="'+i.id+'">Изменить</button>']));
  const ops=p.ops.slice().sort((a,b)=>(b.date+(b.time||''))>(a.date+(a.time||''))?1:-1).map(o=>tr([o.date,esc(o.name)+NEW(o),o.type,money(o.amt,o.cur),o.status],'class="clk" data-act="editop" data-v="'+o.id+'" title="Нажмите, чтобы изменить операцию"'));
- const cashBox=['USD','KZT','RUB'].map(c=>'<div class="box"><small>Свободные средства '+c+'</small><div class="balance-value">'+money(p.cash[c]||0,c)+'</div></div>').join('');
- return head('Портфель','Позиции, денежные остатки и целевые доли',pills(p))+
+ const cashBox='<div class="cashrow">'+['USD','KZT','RUB'].map(c=>'<div class="box"><small>Свободные средства '+c+'</small><div class="balance-value">'+money(p.cash[c]||0,c)+'</div></div>').join('')+'</div>';
+ return head('Портфель','Позиции, денежные остатки и целевые доли',pills(p))+cashBox+
  '<div class="stack"><div class="box"><div class="between"><h2>Фактическая и целевая структура</h2><button data-act="alloc">Изменить цель</button></div>'+structTable(p)+'</div>'+
  dbCharts(p)+
  '<div class="box"><div class="between"><h2>Мои позиции</h2><button data-act="addins">'+ic('plus')+'Позиция</button></div>'+(rows.length?table(['Инструмент','Количество','Цена','Стоимость'],rows):'<div class="empty">Позиций пока нет.</div>')+'</div>'+
- '<div class="assetgrid">'+cashBox+'</div>'+
  '<div class="box"><div class="between"><h2>Операции</h2></div>'+(ops.length?table(['Дата','Инструмент','Операция','Сумма','Статус'],ops):'<div class="empty">Операций пока нет.</div>')+'</div></div>'}
 
 function insCard(i){
