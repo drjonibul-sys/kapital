@@ -28,6 +28,9 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 .dbv{display:grid;grid-template-columns:56px 1fr 118px;gap:6px;align-items:center;padding:6px 0;font-size:12px}.dbv .z{position:relative;height:14px}.dbv .z:before{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;width:1px;background:#94a3b8}.dbv .z i{position:absolute;top:0;height:14px}.dbv em{font-style:normal;text-align:right;font-weight:600}
 .dbu{color:#0f8a4b}.dbd2{color:#d61f45}@media(min-width:700px){.dbd{width:260px;height:260px}}
 .cashrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}.cashrow .box{padding:12px 14px;min-width:0}.cashrow .balance-value{font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:600px){.cashrow{gap:6px}.cashrow .box{padding:9px 8px}.cashrow .box small{font-size:10px;line-height:1.25;display:block}.cashrow .balance-value{font-size:14px}}
+.otile{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid #dde6e6;border-radius:12px;padding:18px;margin:0}button.otile{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}button.otile:hover{border-color:#1f7d66}.otile .ot{display:flex;align-items:center;gap:10px;font-weight:600;color:#486367}.otile .big{font-size:26px;font-weight:650;margin:10px 0 4px}.otile .osub{font-size:12px;color:#486367;line-height:1.4}.otile .go{margin-left:auto;color:#1f7d66}
+.otile.net{background:#0f3d3a;border-color:#0f3d3a;color:#fff}.otile.net .ot,.otile.net .osub{color:#b9d6d0}.otile.net .big{font-size:34px}.otile.net .comp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}.otile.net .comp div{background:rgba(255,255,255,.09);border-radius:8px;padding:10px}.otile.net .comp small{display:block;color:#b9d6d0;font-size:11px}.otile.net .comp b{font-size:15px}
+.orow{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-top:1px solid #e3eaea;background:none;border-radius:0;padding:9px 0;font:inherit;color:inherit;margin:0}.orow:hover b{color:#1f7d66}.otiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-bottom:18px}.otiles>.otile{height:100%}
 .newtag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#dcefe8;color:#11754e;font-size:10px;font-weight:700;vertical-align:middle}.clk{cursor:pointer}.clk:hover td{background:#f4f9f7}.ver{margin:12px 5px 0;font-size:11px;color:#90abaa}.mrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #edf1f1}.mrow input{width:auto}.mgrp{font-size:11px;letter-spacing:1px;color:#718487;margin:14px 0 2px;font-weight:650}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -40,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='1.9.2';
+const APP_VER='2.0.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -64,6 +67,7 @@ const pct=(n,d=2)=>nf(n,d)+'%';
 const sgn=(n,fmt)=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
 
 const ICO={
+bank:'<path d="M3 9.5 12 4l9 5.5M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3 20h18M3 9.5h18"/>',
 safe:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5V10M12 14v1.5M8.5 12H10M14 12h1.5M7 20v1M17 20v1"/>',
 menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',
@@ -129,6 +133,7 @@ function loadState(key,fresh){let T=base();
  if(!Array.isArray(T.hide))T.hide=[];
  if(!T.safe||!Array.isArray(T.safe.ops))T.safe={ops:[]};
  if(!T.safe.kzt)T.safe.kzt=Object.assign({},SKZT0);
+ if(!T.dep||!Array.isArray(T.dep.list))T.dep={list:[]};
  return T}
 let S=loadState(KEY);
 Object.assign(RATES_TODAY,{date:S.rates.date,KZT_USD:S.rates.KZT_USD,KZT_RUB:S.rates.KZT_RUB});
@@ -138,7 +143,7 @@ function clearNew(){let ch=false;S.pf.forEach(p=>{(p.ops||[]).concat(p.ins||[]).
 function switchUser(id){const u=U.list.find(x=>x.id==id);if(!u)return;
  if(u.id!=U.cur)save();
  U.cur=u.id;KEY=u.key;saveU();
- S=loadState(KEY,true);clearNew();S.page=0;S.pi=0;
+ S=loadState(KEY,true);clearNew();S.page=0;S.pi=0;PFV=false;
  Object.assign(RATES_TODAY,{date:S.rates.date,KZT_USD:S.rates.KZT_USD,KZT_RUB:S.rates.KZT_RUB});
  save();M.open&&M.close();draw();toast('Пользователь: '+u.name);refreshRates(false)}
 function addUser(name){const id='u'+Date.now().toString(36);const R=Object.assign({},S.rates);
@@ -190,11 +195,11 @@ function sched(l){
 
 /* ---------- каркас ---------- */
 const NAV=[
- ['g','ПОРТФЕЛЬ'],[0,'Обзор','home'],[1,'Портфель','brief'],[2,'Инструменты','chart'],[3,'Календарь выплат','cal'],[15,'Дивиденды и купоны','coin'],[13,'Конвертер валют','swap'],[17,'Сейф','safe'],
+ ['g','ПОРТФЕЛЬ'],[0,'Обзор','home'],[1,'Портфель','brief'],[2,'Инструменты','chart'],[3,'Календарь выплат','cal'],[15,'Дивиденды и купоны','coin'],[13,'Конвертер валют','swap'],[17,'Сейф','safe'],[18,'Депозиты','bank'],
  ['g','ПЛАНИРОВАНИЕ'],[4,'Сценарии','spark'],[5,'Ипотека','home'],[16,'Аренда','key'],[6,'Журнал решений','book'],[7,'Наблюдения','eye'],
  ['g','ОБЯЗАТЕЛЬСТВА'],[9,'Кредит','card'],[10,'Рассрочка','bag'],[11,'Автокредит','car'],[12,'Долги','users'],
  ['d'],[14,'Настройки','gear'],[8,'Источники','link']];
-const TITLES={0:'Обзор',1:'Портфель',2:'Инструменты',3:'Календарь выплат',4:'Сценарии',5:'Ипотека',6:'Журнал решений',7:'Наблюдения',8:'Источники',9:'Кредит',10:'Рассрочка',11:'Автокредит',12:'Долги',13:'Конвертер валют',14:'Настройки',15:'Дивиденды и купоны',16:'Аренда',17:'Сейф'};
+const TITLES={0:'Обзор',1:'Портфель',2:'Инструменты',3:'Календарь выплат',4:'Сценарии',5:'Ипотека',6:'Журнал решений',7:'Наблюдения',8:'Источники',9:'Кредит',10:'Рассрочка',11:'Автокредит',12:'Долги',13:'Конвертер валют',14:'Настройки',15:'Дивиденды и купоны',16:'Аренда',17:'Сейф',18:'Депозиты'};
 function renderSide(){
  let h='<div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg></span>Капитал</div>';
  const hid=S.hide||[];let pend='';
@@ -283,23 +288,69 @@ function planCard(p){
  const late=ds<nd;
  return '<div class="box contribution"><div class="between"><h2>План пополнений</h2><button data-act="plan">Настроить план</button></div><div class="line planrow between"><div><small>Плановый взнос</small><p>'+money(num(pl.amount),pl.cur)+'</p></div><div><small>Ближайшая дата</small><p><span class="duedate'+(late?' late':'')+'">'+fd(ds)+'</span></p></div><button class="accent" data-act="op">'+ic('plus')+'Внести</button></div></div>'}
 
+/* ---------- итоги по разделам для «Обзора» ---------- */
+const anyU=(p,a,c)=>(c=='TRY'||c=='GEL'||c=='CNY')?a*num(S.safe.kzt[c])/p.fx:toU(p,a,c);
+function safeUSD(p){const b=safeBal();return SCURS.reduce((t,c)=>t+anyU(p,b[c],c),0)}
+function depBal(d,asOf){asOf=asOf||today();const end=d.end&&d.end<asOf?d.end:asOf;const a=num(d.amt),r=num(d.rate)/100;
+ if(!d.date||end<=d.date)return a;const d0=new Date(d.date+'T00:00:00'),d1=new Date(end+'T00:00:00');
+ if(d.cap=='simple')return a*(1+r*(d1-d0)/864e5/365);
+ let m=(d1.getFullYear()-d0.getFullYear())*12+d1.getMonth()-d0.getMonth(),an=new Date(d0);an.setMonth(an.getMonth()+m);
+ if(an>d1){m--;an=new Date(d0);an.setMonth(an.getMonth()+m)}
+ return a*Math.pow(1+r/12,m)*(1+r/365*((d1-an)/864e5))}
+function depTotals(p){const L=S.dep.list;let usd=0,base=0,wr=0;const by={},banks={};
+ L.forEach(d=>{const b=depBal(d),u=anyU(p,b,d.cur),bu=anyU(p,num(d.amt),d.cur);usd+=u;base+=bu;wr+=u*num(d.rate);by[d.cur]=(by[d.cur]||0)+b;banks[(d.bank||'Без банка').trim()||'Без банка']=1});
+ return{usd:usd,base:base,accr:usd-base,avg:usd?wr/usd:0,month:usd?wr/100/12:0,by:by,n:L.length,banks:Object.keys(banks).length}}
+function liab(p){
+ const left=kind=>S.loans.filter(l=>l.kind==kind).reduce((t,l)=>t+sched(l).reduce((x,r,i)=>x+(l.paid&&l.paid[i]?0:toU(p,r.pay,l.cur)),0),0);
+ const rows=[{t:'Кредиты',pg:9,v:left('credit')},{t:'Ипотека',pg:5,v:left('mortgage')},{t:'Рассрочки',pg:10,v:left('installment')},{t:'Автокредиты',pg:11,v:left('auto')},
+  {t:'Долги: я должен',pg:12,v:S.debts.filter(d=>d.dir=='in').reduce((t,d)=>t+toU(p,debtOut(d),d.cur),0)}];
+ return{rows:rows,tot:rows.reduce((t,r)=>t+r.v,0),owed:S.debts.filter(d=>d.dir=='out').reduce((t,d)=>t+toU(p,debtOut(d),d.cur),0)}}
 function pgOverview(){
- const p=P(),c=calc(p),dc=dcur(p);
- const cards='<div class="cards overview-values">'+
- '<div class="box metric"><div class="label"><span class="sq">'+ic('wallet')+'</span>Стоимость портфеля (вложенные средства)</div><div class="big">'+show(p,c.inv)+'</div><small>Взносы за вычетом выводов · по курсу оценки</small></div>'+
- '<div class="box metric"><div class="label"><span class="sq">'+ic('wallet')+'</span>Фактическая стоимость</div><div class="big '+(c.gain>=0?'capital-up':'capital-down')+'">'+show(p,c.act)+'</div><small><b class="'+(c.gain>=0?'capital-up':'capital-down')+'">Прирост '+(c.gain>=0?'+':'−')+show(p,Math.abs(c.gain))+' ('+(c.gain>=0?'+':'−')+pct(Math.abs(c.gp))+')</b></small><br><small>По учтённым позициям и деньгам</small></div>'+
- '<div class="box metric"><div class="label"><span class="sq purple">'+ic('chart')+'</span>Результат от изменения цен</div><div class="big">'+show(p,c.price)+'</div><small>'+pct(c.pp)+' от базы</small>'+sparkSvg(p)+'</div>'+
- '<div class="box metric"><div class="label"><span class="sq gold">'+ic('coin')+'</span>Дивиденды и купоны</div><button class="payout-link" data-act="go" data-v="15"><span class="big">'+show(p,c.div)+'</span><small>История выплат →</small></button></div></div>';
- const per=S.per||'1Г';
- const chart='<div class="box"><div class="between"><h2>Динамика капитала</h2><div class="pills">'+['1М','6М','1Г','Всё'].map(x=>'<button class="'+(x==per?'on':'')+'" data-act="per" data-v="'+x+'">'+x+'</button>').join('')+'</div></div><div class="legend"><span><i class="dot" style="background:#1f7d66"></i>Портфель</span><span><i class="dot" style="background:#a99ad4"></i>Вложенный капитал</span></div>'+chartSvg(p)+'</div>';
- const goal='<div class="box goal">'+terrain()+'<div><div class="over">'+ic('flag')+'Моя стратегия</div><h2>Долгосрочный капитал</h2><p class="sub">Горизонт от '+S.scen.years+' лет · Накопления в USD</p></div><div class="goalfoot"><div><small>Ежемесячное пополнение</small><b>'+money(num(p.goal),'KZT')+'</b></div><button data-act="plan" aria-label="План пополнений">'+ic('arrow')+'</button></div></div>';
- const st=struct(p);
- const bar='<div class="bar">'+st.map(s=>'<span style="flex:'+Math.max(s.f,.5)+';background:'+s.col+'"></span>').join('')+'</div>';
- const upc=p.planned.concat(p.forecast).sort((a,b)=>a.date<b.date?-1:1);
- const structBox='<div class="box"><div class="between"><h2>Структура портфеля</h2><button class="textbtn" data-act="go" data-v="1">Подробнее '+ic('arrow')+'</button></div>'+bar+structTable(p)+'</div>';
- const payBox='<div class="box"><div class="between"><h2>Ближайшие выплаты</h2><button class="textbtn" data-act="go" data-v="3" aria-label="Календарь">'+ic('arrow')+'</button></div>'+(upc.length?upc.map(x=>payRow(x,p)).join(''):'<div class="empty">Выплат пока нет.</div>')+'</div>';
- const foot=p.demo?'<p class="sub" style="font-size:12px;margin-top:20px">Демонстрационные данные · Курс оценки 1 USD = '+nf(p.fx,2)+NB+'₸ · '+p.date+' <button class="textbtn" data-act="rates">Настроить</button></p>':'<p class="sub" style="font-size:12px;margin-top:20px">Курс оценки 1 USD = '+nf(p.fx,2)+NB+'₸ · '+p.date+' <button class="textbtn" data-act="rates">Настроить</button></p>';
- return head('Обзор портфеля',esc(p.name)+' · Капитал, доходность и структура ваших активов',pills(p))+cards+payBox+'<div class="grid">'+chart+goal+'</div>'+planCard(p)+structBox+foot}
+ const p=P(),sh=u=>show(p,u),sg=v=>(v<0?'−':'')+show(p,Math.abs(v));
+ const pc=S.pf.map(q=>calc(q)),pfV=pc.reduce((t,c)=>t+c.act,0),pfI=pc.reduce((t,c)=>t+c.inv,0),pfG=pfV-pfI;
+ const sf=safeUSD(p),dp=depTotals(p),L=liab(p),net=pfV+sf+dp.usd-L.tot;
+ const arr=ic('arrow');
+ const netT='<div class="otile net"><div class="ot"><span class="sq">'+ic('wallet')+'</span>Общий финансовый итог</div><div class="big">'+sg(net)+'</div><div class="osub">Портфели + сейф + депозиты − долговые обязательства · по курсу оценки</div>'+
+  '<div class="comp"><div><small>Портфели</small><b>'+sh(pfV)+'</b></div><div><small>Сейф</small><b>'+sh(sf)+'</b></div><div><small>Депозиты</small><b>'+sh(dp.usd)+'</b></div><div><small>Долги и кредиты</small><b>−'+sh(L.tot)+'</b></div></div></div>';
+ const pfT='<button class="otile" data-act="go" data-v="1"><div class="ot"><span class="sq">'+ic('brief')+'</span>Размер портфелей<span class="go">'+arr+'</span></div><div class="big">'+sh(pfV)+'</div><div class="osub">Портфелей: '+S.pf.length+' · вложено '+sh(pfI)+'<br><b class="'+(pfG>=0?'capital-up':'capital-down')+'">'+(pfG>=0?'+':'−')+sh(Math.abs(pfG))+(pfI?' ('+(pfG>=0?'+':'−')+nf(Math.abs(pfG/pfI*100),1)+'%)':'')+'</b></div></button>';
+ const bs=safeBal(),sfCur=SCURS.filter(c=>bs[c]>0.004).map(c=>money(bs[c],c)).join(' · ');
+ const sfT='<button class="otile" data-act="go" data-v="17"><div class="ot"><span class="sq gold">'+ic('safe')+'</span>Средства в сейфе<span class="go">'+arr+'</span></div><div class="big">'+sh(sf)+'</div><div class="osub">'+(sfCur||'Наличных пока нет')+'</div></button>';
+ const dpT='<button class="otile" data-act="go" data-v="18"><div class="ot"><span class="sq purple">'+ic('bank')+'</span>Накопительные депозиты<span class="go">'+arr+'</span></div><div class="big">'+sh(dp.usd)+'</div><div class="osub">'+(dp.n?'Депозитов: '+dp.n+' · банков: '+dp.banks+' · средняя ставка '+nf(dp.avg,2)+'%<br>Начислено (расчётно): '+sh(dp.accr):'Депозитов пока нет. Нажмите, чтобы добавить.')+'</div></button>';
+ const dbT='<div class="otile"><div class="ot"><span class="sq purple">'+ic('card')+'</span>Долговые обязательства</div><div class="big capital-down">'+sh(L.tot)+'</div>'+L.rows.map(r=>'<button class="orow" data-act="go" data-v="'+r.pg+'"><span>'+r.t+'</span><b>'+(r.v?sh(r.v):'—')+'</b></button>').join('')+'<div class="osub" style="margin-top:8px">'+(L.owed?'Мне должны (не входит в итог): '+sh(L.owed)+'<br>':'')+'Кредиты и рассрочки — остаток платежей по графику.</div></div>';
+ return head('Обзор',esc(S.pf.length>1?'Все портфели':P().name)+' · Общий финансовый итог и основные разделы',pills(p))+netT+'<div class="otiles" style="margin-top:16px">'+pfT+sfT+dpT+dbT+'</div>'+
+  '<p class="sub" style="font-size:12px;margin-top:14px">Курс оценки 1 USD = '+nf(p.fx,2)+NB+'₸ · '+p.date+' <button class="textbtn" data-act="rates">Настроить</button></p>'}
+/* ---------- Депозиты ---------- */
+const DCAP={monthly:'Капитализация ежемесячно',simple:'Простые проценты (без капитализации)'};
+function pgDeposits(){
+ const p=P(),T=depTotals(p),sh=u=>show(p,u),L=S.dep.list;
+ const groups={};L.forEach(d=>{const b=(d.bank||'').trim()||'Без банка';(groups[b]=groups[b]||[]).push(d)});
+ const byCur=Object.keys(T.by).map(c=>money(T.by[c],c)).join(' · ');
+ return head('Депозиты','Накопительные и срочные депозиты в разных банках',pills(p))+
+ '<div class="obmetrics" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"><div class="box"><small>Всего на депозитах</small><div class="balance-value">'+sh(T.usd)+'</div><p class="sub">'+(byCur||'—')+'</p></div>'+
+ '<div class="box"><small>Внесено (основная сумма)</small><div class="balance-value">'+sh(T.base)+'</div></div><div class="box"><small>Начислено (расчётно)</small><div class="balance-value capital-up">'+sh(T.accr)+'</div></div>'+
+ '<div class="box"><small>Средняя ставка</small><div class="balance-value">'+nf(T.avg,2)+'%</div><p class="sub">≈ '+sh(T.month)+' процентов в месяц</p></div></div>'+
+ '<div class="box"><div class="between"><h2>Мои депозиты</h2><button class="accent" data-act="depadd">'+ic('plus')+'Добавить депозит</button></div></div>'+
+ (L.length?Object.keys(groups).sort().map(b=>{const g=groups[b],sub=g.reduce((t,d)=>t+anyU(p,depBal(d),d.cur),0);
+  return '<div class="box sectiongap"><div class="between"><h2>'+esc(b)+'</h2><b>'+sh(sub)+'</b></div>'+table(['Депозит','Сумма с процентами','Ставка','С даты','До','Начисление'],g.map(d=>tr([esc(d.name||'Депозит'),'<b>'+money(depBal(d),d.cur)+'</b>',nf(num(d.rate),2)+'%',fd(d.date),d.end?fd(d.end):'бессрочно',d.cap=='simple'?'простые %':'ежемес. капит.'],'class="clk" data-act="depedit" data-v="'+d.id+'"')))+'</div>'}).join(''):'<div class="box sectiongap"><div class="empty">Добавьте депозит: банк, сумму, ставку и дату открытия.</div></div>')+
+ '<p class="hint">Проценты считаются приблизительно по формуле: ежемесячная капитализация или простые проценты за фактические дни, до даты окончания, если она указана. Реальные начисления банка могут отличаться (налог, округление, пополнения). Чтобы сверить, нажмите на депозит и введите остаток из банка.</p>'}
+function depModal(id){
+ const old=id?S.dep.list.find(x=>x.id==id):null;
+ const bk=Array.from(new Set(S.dep.list.map(d=>(d.bank||'').trim()).filter(Boolean)));
+ const body=fields(fld('Банк','bank',old?old.bank:'',{ph:'Например: Kaspi, Halyk, Freedom Bank'})+fld('Название депозита','name',old?old.name||'':'',{ph:'Накопительный, Срочный…'})+
+  fld('Валюта','cur',old?old.cur:'KZT',{opts:SCURS})+fld('Сумма на дату','amt',old?nf(num(old.amt),2):'',{num:1})+fld('Ставка, % годовых','rate',old?nf(num(old.rate),2):'',{num:1})+
+  fld('Дата открытия или остатка','date',old?old.date:today(),{type:'date'})+fld('Дата окончания (необязательно)','end',old&&old.end?old.end:'',{type:'date'})+
+  fld('Начисление процентов','cap',old?DCAP[old.cap||'monthly']:DCAP.monthly,{opts:[DCAP.monthly,DCAP.simple]})+
+  (old?fld('Операция сегодня','op','Нет',{opts:['Нет','Пополнить','Снять']})+fld('Сумма операции','opamt','',{num:1}):''))+
+  (bk.length?'<p class="hint">Уже есть банки: '+bk.map(esc).join(', ')+'. Пишите название так же, чтобы депозиты собирались в одну группу.</p>':'')+
+  (old?'<p class="hint">Сейчас на депозите (расчётно): <b>'+money(depBal(old),old.cur)+'</b>. «Пополнить» и «Снять» пересчитывают основную сумму на сегодня с учётом начисленных процентов; чтобы сверить с банком, поменяйте «Сумму на дату» и «Дату».</p><div class="rowbtns"><button type="button" data-act="depdel" data-v="'+old.id+'">Удалить депозит</button></div>':'');
+ modal(old?'Изменить депозит':'Новый депозит',body,f=>{
+  const a=num(f.amt),r=num(f.rate);if(!(a>=0)||!(f.amt+'').trim())return 'Введите сумму.';if(!(r>=0)||!(f.rate+'').trim())return 'Введите ставку.';if(!f.date)return 'Укажите дату.';
+  if(f.end&&f.end<f.date)return 'Дата окончания раньше даты открытия.';
+  const rec={id:old?old.id:uid(),bank:(f.bank||'').trim(),name:(f.name||'').trim(),cur:f.cur,amt:a,rate:r,date:f.date,end:f.end||'',cap:f.cap==DCAP.simple?'simple':'monthly'};
+  if(old&&f.op&&f.op!='Нет'){const o=num(f.opamt);if(!(o>0))return 'Введите сумму операции.';const cur=depBal(Object.assign({},rec,{amt:old.amt,rate:old.rate,date:old.date,end:old.end,cap:old.cap}));
+   if(f.op=='Снять'&&o>cur+0.005)return 'Нельзя снять больше, чем есть на депозите ('+money(cur,rec.cur)+').';
+   if(rec.amt==old.amt&&rec.date==old.date){rec.amt=Math.round((cur+(f.op=='Снять'?-o:o))*100)/100;rec.date=today()}else{rec.amt=Math.round((rec.amt+(f.op=='Снять'?-o:o))*100)/100}}
+  if(old)S.dep.list[S.dep.list.indexOf(old)]=rec;else S.dep.list.push(rec)})}
 
 /* ---------- Детальный состав портфеля: диаграммы учёта активов (из invest_dashboard_3) ---------- */
 const DBPAL=['#2563eb','#0284c7','#7c3aed','#059669','#0d9488','#ea580c','#f59e0b','#dc2626','#d97706','#db2777'];
@@ -331,7 +382,17 @@ function dbCharts(p){
  h+='<div class="box"><h2>3. Рост и просадка</h2>'+rows.map(r=>{const x=pc(r.pl,r.inv),w=Math.abs(x)/mp*50;return '<div class="dbv clk" data-act="editins" data-v="'+r.i.id+'"><b>'+esc(r.tk)+'</b><div class="z"><i style="'+(x>=0?'left:50%;border-radius:0 4px 4px 0;background:#0f8a4b':'right:50%;border-radius:4px 0 0 4px;background:#d61f45')+';width:'+w.toFixed(1)+'%"></i></div><em class="'+cl(r.pl)+'">'+sg(x)+nf(Math.abs(x),1)+'%<br>'+sg(r.pl)+ab(r.pl)+'</em></div>'}).join('')+'</div>';
  h+='<div class="box"><h2>4. Детальная раскладка</h2>'+table(['Инструмент','Кол-во','Ср. цена','Цена','Доля','Вложено','Оценка','Рост / просадка','%'],rows.map(r=>tr(['<b>'+esc(r.tk)+'</b>',nf(r.q,4),money(r.cost,r.i.cur)+(r.noCost?'*':''),money(r.price,r.i.cur),nf(pc(r.val,tot),1)+'%',show(p,r.inv),show(p,r.val),'<span class="'+cl(r.pl)+'">'+sg(r.pl)+ab(r.pl)+'</span>','<span class="'+cl(r.pl)+'">'+sg(r.pl)+nf(Math.abs(pc(r.pl,r.inv)),1)+'%</span>'],'class="clk" data-act="editins" data-v="'+r.i.id+'"')).concat([tr(['<b>Итого</b>','','','','100%','<b>'+show(p,inv)+'</b>','<b>'+show(p,tot)+'</b>','<span class="'+cl(pl)+'">'+sg(pl)+ab(pl)+'</span>','<span class="'+cl(pl)+'">'+sg(pl)+nf(Math.abs(pc(pl,inv)),1)+'%</span>'])]))+(noCost?'<p class="hint">* средняя цена покупки неизвестна, принята текущая цена.</p>':'')+'</div>';
  return h}
+function pgPortfolioList(){
+ const p0=P(),pc=S.pf.map(q=>calc(q)),tot=pc.reduce((t,c)=>t+c.act,0);
+ return head('Портфели','Каждый портфель отдельной плиткой · нажмите, чтобы открыть подробности',pills(p0))+
+ '<div class="otile net" style="margin-bottom:16px"><div class="ot"><span class="sq">'+ic('brief')+'</span>Все портфели вместе</div><div class="big">'+show(p0,tot)+'</div><div class="osub">Портфелей: '+S.pf.length+'</div></div>'+
+ '<div class="otiles">'+S.pf.map((q,i)=>{const c=pc[i],g=c.gain;
+  return '<button class="otile" data-act="pfopen" data-v="'+i+'"><div class="ot"><span class="sq">'+ic('brief')+'</span>'+esc(q.name)+'<span class="go">'+ic('arrow')+'</span></div><div class="big">'+show(p0,c.act)+'</div><div class="osub">Позиций: '+q.ins.filter(x=>num(x.qty)>0).length+' · свободных средств '+show(p0,c.cash)+'<br>Вложено '+show(p0,c.inv)+' · <b class="'+(g>=0?'capital-up':'capital-down')+'">'+(g>=0?'+':'−')+show(p0,Math.abs(g))+(c.inv?' ('+(g>=0?'+':'−')+nf(Math.abs(c.gp),1)+'%)':'')+'</b></div></button>'}).join('')+'</div>'+
+ '<div class="rowbtns"><button data-act="newpf">'+ic('plus')+'Новый портфель</button></div>'}
 function pgPortfolio(){
+ if(!PFV)return pgPortfolioList();
+ return '<p style="margin:0 0 10px"><button class="textbtn" data-act="pfall">← Все портфели</button></p>'+pgPortfolioOne()}
+function pgPortfolioOne(){
  const p=P(),dc=dcur(p);
  const rows=p.ins.filter(i=>i.qty>0||true).map(i=>tr([esc(i.display||i.name)+NEW(i),nf(i.qty,4),money(i.price,i.cur),show(p,toU(p,i.qty*i.price,i.cur))+' <button class="textbtn" data-act="editins" data-v="'+i.id+'">Изменить</button>']));
  const ops=p.ops.slice().sort((a,b)=>(b.date+(b.time||''))>(a.date+(a.time||''))?1:-1).map(o=>tr([o.date,esc(o.name)+NEW(o),o.type,money(o.amt,o.cur),o.status],'class="clk" data-act="editop" data-v="'+o.id+'" title="Нажмите, чтобы изменить операцию"'));
@@ -511,9 +572,10 @@ function pgRent(){
  '<div class="box"><div class="between"><h2>Платежи арендатора</h2><label class="line"><input type="checkbox" data-act="rdep"'+(r.depOk?' checked':'')+'> Депозит '+money(num(r.depositDue),'KZT')+' получен</label></div>'+
  table(['Месяц','Аренда','Коммунальные','Оплачено'],ms.map(m=>tr([m.slice(5)+'.'+m.slice(0,4),money(num(r.rate),'KZT'),money(num(r.utilities),'KZT'),'<input type="checkbox" data-act="rpaid" data-v="'+m+'"'+(r.paid&&r.paid[m]?' checked':'')+'>'])))+'</div>'}
 
-const PAGES={0:pgOverview,1:pgPortfolio,2:pgInstruments,3:pgCalendar,4:pgScen,5:pgMortgage,6:()=>pgNotes('journal','Журнал решений','Решения и изменения инвестиционной стратегии','Записи'),7:()=>pgNotes('notes','Наблюдения','История событий и источников','События'),8:pgSources,9:()=>pgLoan('credit'),10:()=>pgLoan('installment'),11:()=>pgLoan('auto'),12:pgDebts,13:pgConv,14:pgSettings,17:pgSafe,15:pgDividends,16:pgRent};
+const PAGES={0:pgOverview,1:pgPortfolio,2:pgInstruments,3:pgCalendar,4:pgScen,5:pgMortgage,6:()=>pgNotes('journal','Журнал решений','Решения и изменения инвестиционной стратегии','Записи'),7:()=>pgNotes('notes','Наблюдения','История событий и источников','События'),8:pgSources,9:()=>pgLoan('credit'),10:()=>pgLoan('installment'),11:()=>pgLoan('auto'),12:pgDebts,13:pgConv,14:pgSettings,17:pgSafe,18:pgDeposits,15:pgDividends,16:pgRent};
 function draw(){renderSide();renderTop();$('#app').innerHTML=PAGES[S.page]();fmtAll($('#app'));document.body.classList.remove('menu')}
-window.go=function(n){S.page=n;save();draw();window.scrollTo(0,0)};
+let PFV=false;
+window.go=function(n){if(n==1)PFV=false;S.page=n;save();draw();window.scrollTo(0,0)};
 window.accounts=function(){
  modal('Портфели','<div class="stack">'+S.pf.map((q,i)=>'<div class="between"><b>'+esc(q.name)+(i==S.pi?' <span class="chip">Текущий</span>':'')+'</b>'+(i==S.pi?'':'<button data-act="pick" data-v="'+i+'">Выбрать</button>')+'</div>').join('')+'<button data-act="newpf">'+ic('plus')+'Новый портфель</button></div>',null)};
 
@@ -916,7 +978,12 @@ document.addEventListener('click',e=>{
  case 'per':S.per=v;save();draw();break;
  case 'op':opModal();break;
  case 'accounts':accounts();break;
- case 'pick':S.pi=+v;if(M.open)M.close();save();draw();break;
+ case 'pick':S.pi=+v;if(S.page==1)PFV=true;if(M.open)M.close();save();draw();break;
+ case 'pfopen':S.pi=+v;PFV=true;save();draw();window.scrollTo(0,0);break;
+ case 'pfall':PFV=false;draw();window.scrollTo(0,0);break;
+ case 'depadd':depModal();break;
+ case 'depedit':depModal(v);break;
+ case 'depdel':{S.dep.list=S.dep.list.filter(x=>x.id!=v);M.close();save();draw();toast('Депозит удалён');break}
  case 'newpf':modal('Новый портфель',fields(fld('Название','name','',{wide:1})+fld('Курс KZT за 1 USD','fx','500',{num:1})+fld('Курс RUB за 1 USD (для учёта в рублях)','rub','',{num:1})+fld('Дата курсов','date',today(),{type:'date'})),f=>{if(!f.name.trim())return 'Укажите название.';const q=blank(f.name.trim());q.fx=num(f.fx)||500;q.rub=f.rub?num(f.rub):'';q.date=f.date;S.pf.push(q);S.pi=S.pf.length-1});break;
  case 'rename':{const q=S.pf[+v];modal('Переименовать портфель',fields(fld('Название','name',q.name,{wide:1})),f=>{if(!f.name.trim())return 'Укажите название.';q.name=f.name.trim()});break}
  case 'users':usersPick();break;
