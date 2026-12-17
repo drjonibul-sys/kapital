@@ -31,7 +31,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 .otile{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid #dde6e6;border-radius:12px;padding:18px;margin:0}button.otile{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}button.otile:hover{border-color:#1f7d66}.otile .ot{display:flex;align-items:center;gap:10px;font-weight:600;color:#486367}.otile .big{font-size:26px;font-weight:650;margin:10px 0 4px}.otile .osub{font-size:12px;color:#486367;line-height:1.4}.otile .go{margin-left:auto;color:#1f7d66}
 .otile.net{background:#0f3d3a;border-color:#0f3d3a;color:#fff}.otile.net .ot,.otile.net .osub{color:#b9d6d0}.otile.net .big{font-size:34px}.otile.net .comp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}.otile.net .comp div{background:rgba(255,255,255,.09);border-radius:8px;padding:10px}.otile.net .compbtn{display:block;text-align:left;background:rgba(255,255,255,.09);border:0;border-radius:8px;padding:10px;color:#fff;font:inherit;margin:0}.otile.net .compbtn:hover{background:rgba(255,255,255,.16)}.otile.net .comp small{display:block;color:#b9d6d0;font-size:11px}.otile.net .comp b{font-size:15px}
 .orow{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-top:1px solid #e3eaea;background:none;border-radius:0;padding:9px 0;font:inherit;color:inherit;margin:0}.orow:hover b{color:#1f7d66}.otiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-bottom:18px}.otiles>.otile{height:100%}
-.newtag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#dcefe8;color:#11754e;font-size:10px;font-weight:700;vertical-align:middle}.clk{cursor:pointer}.clk:hover td{background:#f4f9f7}.nav.subnav{padding-left:36px;font-size:13px}.nav .chev{margin-left:auto;display:inline-flex;padding:4px;border-radius:6px}.nav .chev:hover{background:rgba(0,0,0,.07)}.nav .chev svg{width:14px;height:14px;transition:transform .15s;transform:rotate(90deg)}.nav .chev.open svg{transform:rotate(-90deg)}.ver{margin:12px 5px 0;font-size:11px;color:#90abaa}.mrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #edf1f1}.mrow input{width:auto}.mgrp{font-size:11px;letter-spacing:1px;color:#718487;margin:14px 0 2px;font-weight:650}
+.newtag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#dcefe8;color:#11754e;font-size:10px;font-weight:700;vertical-align:middle}.clk{cursor:pointer}.clk:hover td{background:#f4f9f7}.nav.subnav{padding-left:36px;font-size:13px}.nav .chev{margin-left:auto;display:inline-flex;padding:4px;border-radius:6px}.nav .chev:hover{background:rgba(0,0,0,.07)}.nav .chev svg{width:14px;height:14px;transition:transform .15s;transform:rotate(90deg)}.nav .chev.open svg{transform:rotate(-90deg)}dialog#lock{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#0f3d3a;color:#fff}dialog#lock::backdrop{background:#0f3d3a}.lkbox{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:6px}.lkbox h2{margin:8px 0 0;font-size:22px;color:#fff}.lksub{margin:0;min-height:20px;color:#b9d6d0;font-size:14px;text-align:center}.lkdots{display:flex;gap:14px;margin:18px 0 22px}.lkdots i{width:14px;height:14px;border-radius:50%;border:2px solid #b9d6d0}.lkdots i.on{background:#fff;border-color:#fff}.lkdots.shake{animation:lks .35s}@keyframes lks{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}.lkpad{display:grid;grid-template-columns:repeat(3,72px);gap:14px}.lkpad button{height:72px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:26px}.lkpad button:active{background:rgba(255,255,255,.3)}.lkpad button.lkb{background:none;font-size:13px}.lkc{margin-top:18px;background:none;border:0;color:#b9d6d0;font-size:15px;padding:8px 16px}.ver{margin:12px 5px 0;font-size:11px;color:#90abaa}.mrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #edf1f1}.mrow input{width:auto}.mgrp{font-size:11px;letter-spacing:1px;color:#718487;margin:14px 0 2px;font-weight:650}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='2.4.0';
+const APP_VER='3.0.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -195,21 +195,21 @@ function sched(l){
 
 /* ---------- каркас ---------- */
 const NAV=[
- ['g','ПОРТФЕЛЬ'],[0,'Обзор','home'],[1,'Портфель','brief'],[2,'Инструменты','chart'],[3,'Календарь выплат','cal',2],[15,'Дивиденды и купоны','coin',2],[13,'Конвертер валют','swap'],[17,'Сейф','safe'],[18,'Депозиты','bank'],
+ ['g','ПОРТФЕЛЬ'],[0,'Обзор','home'],[1,'Портфель','brief'],[2,'Инструменты','chart',1],[3,'Календарь выплат','cal',1],[15,'Дивиденды и купоны','coin',1],[13,'Конвертер валют','swap'],[17,'Сейф','safe'],[18,'Депозиты','bank'],
  ['g','ПЛАНИРОВАНИЕ'],[4,'Сценарии','spark'],[5,'Ипотека','home'],[16,'Аренда','key'],[6,'Журнал решений','book'],[7,'Наблюдения','eye'],
  ['g','ОБЯЗАТЕЛЬСТВА'],[9,'Кредит','card'],[10,'Рассрочка','bag'],[11,'Автокредит','car'],[12,'Долги','users'],
  ['d'],[14,'Настройки','gear'],[8,'Источники','link']];
 const TITLES={0:'Обзор',1:'Портфель',2:'Инструменты',3:'Календарь выплат',4:'Сценарии',5:'Ипотека',6:'Журнал решений',7:'Наблюдения',8:'Источники',9:'Кредит',10:'Рассрочка',11:'Автокредит',12:'Долги',13:'Конвертер валют',14:'Настройки',15:'Дивиденды и купоны',16:'Аренда',17:'Сейф',18:'Депозиты'};
-function subOpen(id){const k=S.subClosed||[];if(NAV.some(n=>n[3]==id&&n[0]==S.page))return true;return !k.includes(id)}
+function subOpen(id){return (S.subOpen||[]).includes(id)}
 function renderSide(){
  let h='<div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg></span>Капитал</div>';
  const hid=S.hide||[];let pend='';
  NAV.forEach(n=>{
   if(n[0]=='g')pend='<div class="group">'+n[1]+'</div>';
   else if(n[0]=='d')pend='<div class="divider"></div>';
-  else if(!hid.includes(n[0])||n[0]==14){const sub=n[3]||0,kids=NAV.filter(k=>k[3]==n[0]&&!hid.includes(k[0]));
-   if(sub&&!subOpen(sub))return;
-   h+=pend;pend='';h+='<button class="nav'+(sub?' subnav':'')+(S.page==n[0]?' active':'')+'" data-act="go" data-v="'+n[0]+'">'+ic(n[2])+n[1]+(kids.length?'<span class="chev'+(subOpen(n[0])?' open':'')+'" data-act="subtoggle" data-v="'+n[0]+'" aria-label="Развернуть или свернуть">'+ic('arrow')+'</span>':'')+'</button>'}});
+  else if(!hid.includes(n[0])||n[0]==14){const par=n[3]&&!hid.includes(n[3])?n[3]:0,kids=NAV.filter(k=>k[3]==n[0]&&!hid.includes(k[0]));
+   if(par&&!subOpen(par))return;
+   h+=pend;pend='';h+='<button class="nav'+(par?' subnav':'')+(S.page==n[0]?' active':'')+'" data-act="'+(kids.length?'navparent':'go')+'" data-v="'+n[0]+'">'+ic(n[2])+n[1]+(kids.length?'<span class="chev'+(subOpen(n[0])?' open':'')+'" data-act="subtoggle" data-v="'+n[0]+'" aria-label="Развернуть или свернуть">'+ic('arrow')+'</span>':'')+'</button>'}});
  h+='<div class="foot"><div class="profile" data-act="users" style="cursor:pointer"><span class="avatar">'+ic('user')+'</span><div>'+esc(curU().name)+'<small>'+(U.list.length>1?'Сменить пользователя':'Данные на этом устройстве')+'</small></div></div><div class="ver">ver. '+APP_VER+'</div></div>';
  $('#side').innerHTML=h}
 function renderTop(){
@@ -307,15 +307,17 @@ function rentAsk(after){const L=S.dep.list,none='Не учитывать на д
  const cur=rentDep();
  modal('На каком депозите учитывать аренду?','<p class="sub">Арендные платежи будут зачисляться и накапливаться на выбранном депозите. Этот депозит учитывается в «Сейфе» с пометкой *Аренда.</p>'+fields(fld('Депозит','dep',cur?depLabel(cur):none,{opts:[none].concat(L.map(depLabel)),wide:1})),f=>{
   const d=L.find(x=>depLabel(x)==f.dep);S.rent.dep=d?d.id:'';S.rent.depAsked=true;rentSync()})}
-function depBal(d,asOf){asOf=asOf||today();const end=d.end&&d.end<asOf?d.end:asOf;const a=num(d.amt),r=num(d.rate)/100;
+function depBal(d,asOf,gross){asOf=asOf||today();const end=d.end&&d.end<asOf?d.end:asOf;const a=num(d.amt),r=num(d.rate)/100*(d.nr&&!gross?Math.max(0,1-num(d.tax)/100):1);
  if(!d.date||end<=d.date)return a;const d0=new Date(d.date+'T00:00:00'),d1=new Date(end+'T00:00:00');
  if(d.cap=='simple')return a*(1+r*(d1-d0)/864e5/365);
+ if(d.cap=='daily')return a*Math.pow(1+r/365,Math.round((d1-d0)/864e5));
  let m=(d1.getFullYear()-d0.getFullYear())*12+d1.getMonth()-d0.getMonth(),an=new Date(d0);an.setMonth(an.getMonth()+m);
  if(an>d1){m--;an=new Date(d0);an.setMonth(an.getMonth()+m)}
  return a*Math.pow(1+r/12,m)*(1+r/365*((d1-an)/864e5))}
 function depTotals(p){const L=S.dep.list.filter(d=>!(S.rent&&S.rent.dep==d.id));let usd=0,base=0,wr=0;const by={},banks={};
- L.forEach(d=>{const b=depBal(d),u=anyU(p,b,d.cur),bu=anyU(p,num(d.amt),d.cur);usd+=u;base+=bu;wr+=u*num(d.rate);by[d.cur]=(by[d.cur]||0)+b;banks[(d.bank||'Без банка').trim()||'Без банка']=1});
- return{usd:usd,base:base,accr:usd-base,avg:usd?wr/usd:0,month:usd?wr/100/12:0,by:by,n:L.length,banks:Object.keys(banks).length}}
+ let tax=0;
+ L.forEach(d=>{const b=depBal(d),u=anyU(p,b,d.cur),bu=anyU(p,num(d.amt),d.cur);if(d.nr)tax+=anyU(p,depBal(d,null,true)-b,d.cur);usd+=u;base+=bu;wr+=u*num(d.rate);by[d.cur]=(by[d.cur]||0)+b;banks[(d.bank||'Без банка').trim()||'Без банка']=1});
+ return{tax:tax,usd:usd,base:base,accr:usd-base,avg:usd?wr/usd:0,month:usd?wr/100/12:0,by:by,n:L.length,banks:Object.keys(banks).length}}
 function liab(p){
  const left=kind=>S.loans.filter(l=>l.kind==kind).reduce((t,l)=>t+sched(l).reduce((x,r,i)=>x+(l.paid&&l.paid[i]?0:toU(p,r.pay,l.cur)),0),0);
  const rows=[{t:'Кредиты',pg:9,v:left('credit')},{t:'Ипотека',pg:5,v:left('mortgage')},{t:'Рассрочки',pg:10,v:left('installment')},{t:'Автокредиты',pg:11,v:left('auto')},
@@ -332,11 +334,11 @@ function pgOverview(){
  const RS=rentSafe(p),bs=safeBal(),sfCur=SCURS.filter(c=>bs[c]>0.004).map(c=>money(bs[c],c)).join(' · ');
  const sfT='<button class="otile" data-act="go" data-v="17"><div class="ot"><span class="sq gold">'+ic('safe')+'</span>Средства в сейфе<span class="go">'+arr+'</span></div><div class="big">'+sh(sf)+'</div><div class="osub">'+(sfCur||'Наличных пока нет')+(RS.d?'<br>*Аренда: '+money(RS.bal,RS.cur):'')+'</div></button>';
  const dpT='<button class="otile" data-act="go" data-v="18"><div class="ot"><span class="sq purple">'+ic('bank')+'</span>Накопительные депозиты<span class="go">'+arr+'</span></div><div class="big">'+sh(dp.usd)+'</div><div class="osub">'+(dp.n?'Депозитов: '+dp.n+' · банков: '+dp.banks+' · средняя ставка '+nf(dp.avg,2)+'%<br>Начислено (расчётно): '+sh(dp.accr):'Депозитов пока нет. Нажмите, чтобы добавить.')+'</div></button>';
- const dbT='<div class="otile"><div class="ot"><span class="sq purple">'+ic('card')+'</span>Долговые обязательства</div><div class="big capital-down">'+sh(L.tot)+'</div>'+L.rows.map(r=>'<button class="orow" data-act="go" data-v="'+r.pg+'"><span>'+r.t+'</span><b>'+(r.v?sh(r.v):'—')+'</b></button>').join('')+'<div class="osub" style="margin-top:8px">'+(L.owed?'Мне должны (не входит в итог): '+sh(L.owed)+'<br>':'')+'Кредиты и рассрочки — остаток платежей по графику.</div></div>';
+ const LR=L.rows.filter(r=>r.v>0.005),dbT='<div class="otile"><div class="ot"><span class="sq purple">'+ic('card')+'</span>Долговые обязательства</div><div class="big capital-down">'+sh(L.tot)+'</div>'+(LR.length?LR.map(r=>'<button class="orow" data-act="go" data-v="'+r.pg+'"><span>'+r.t+'</span><b>'+sh(r.v)+'</b></button>').join(''):'<div class="osub">Обязательств нет. Они появятся здесь автоматически после ввода кредита, рассрочки или долга.</div>')+'<div class="osub" style="margin-top:8px">'+(L.owed?'Мне должны (не входит в итог): '+sh(L.owed)+'<br>':'')+(LR.length?'Кредиты и рассрочки — остаток платежей по графику.':'')+'</div></div>';
  return head('Обзор',esc(S.pf.length>1?'Все портфели':P().name)+' · Общий финансовый итог и основные разделы',pills(p))+netT+'<div class="otiles" style="margin-top:16px">'+pfT+sfT+dpT+dbT+'</div>'+
   '<p class="sub" style="font-size:12px;margin-top:14px">Курс оценки 1 USD = '+nf(p.fx,2)+NB+'₸ · '+p.date+' <button class="textbtn" data-act="rates">Настроить</button></p>'}
 /* ---------- Депозиты ---------- */
-const DCAP={monthly:'Капитализация ежемесячно',simple:'Простые проценты (без капитализации)'};
+const DCAP={monthly:'Капитализация ежемесячно',daily:'Капитализация ежедневно',simple:'Простые проценты (без капитализации)'};
 function pgDeposits(){
  const p=P(),T=depTotals(p),sh=u=>show(p,u),L=S.dep.list;
  const groups={};L.forEach(d=>{const b=(d.bank||'').trim()||'Без банка';(groups[b]=groups[b]||[]).push(d)});const RID=S.rent&&S.rent.dep;
@@ -344,10 +346,11 @@ function pgDeposits(){
  return head('Депозиты','Накопительные и срочные депозиты в разных банках',pills(p))+
  '<div class="obmetrics" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"><div class="box"><small>Всего на депозитах</small><div class="balance-value">'+sh(T.usd)+'</div><p class="sub">'+(byCur||'—')+'</p></div>'+
  '<div class="box"><small>Внесено (основная сумма)</small><div class="balance-value">'+sh(T.base)+'</div></div><div class="box"><small>Начислено (расчётно)</small><div class="balance-value capital-up">'+sh(T.accr)+'</div></div>'+
+ (T.tax>0.004?'<div class="box"><small>Налог нерезидента удержан</small><div class="balance-value capital-down">'+sh(T.tax)+'</div><p class="sub">с начисленных процентов (расчётно)</p></div>':'')+
  '<div class="box"><small>Средняя ставка</small><div class="balance-value">'+nf(T.avg,2)+'%</div><p class="sub">≈ '+sh(T.month)+' процентов в месяц</p></div></div>'+
  '<div class="box"><div class="between"><h2>Мои депозиты</h2><button class="accent" data-act="depadd">'+ic('plus')+'Добавить депозит</button></div></div>'+
  (L.length?Object.keys(groups).sort().map(b=>{const g=groups[b],sub=g.reduce((t,d)=>t+(d.id==RID?0:anyU(p,depBal(d),d.cur)),0);
-  return '<div class="box sectiongap"><div class="between"><h2>'+esc(b)+'</h2><b>'+sh(sub)+'</b></div>'+table(['Депозит','Сумма с процентами','Ставка','С даты','До','Начисление'],g.map(d=>tr([esc(d.name||'Депозит')+(d.id==RID?' <b>*Аренда</b> <small>(учитывается в Сейфе)</small>':''),'<b>'+money(depBal(d),d.cur)+'</b>',nf(num(d.rate),2)+'%',fd(d.date),d.end?fd(d.end):'бессрочно',d.cap=='simple'?'простые %':'ежемес. капит.'],'class="clk" data-act="depedit" data-v="'+d.id+'"')))+'</div>'}).join(''):'<div class="box sectiongap"><div class="empty">Добавьте депозит: банк, сумму, ставку и дату открытия.</div></div>')+
+  return '<div class="box sectiongap"><div class="between"><h2>'+esc(b)+'</h2><b>'+sh(sub)+'</b></div>'+table(['Депозит','Сумма с процентами','Ставка','С даты','До','Начисление'],g.map(d=>tr([esc(d.name||'Депозит')+(d.id==RID?' <b>*Аренда</b> <small>(учитывается в Сейфе)</small>':'')+(d.nr?' <small>· нерезидент, налог '+nf(num(d.tax),2)+'%</small>':''),'<b>'+money(depBal(d),d.cur)+'</b>',nf(num(d.rate),2)+'%',fd(d.date),d.end?fd(d.end):'бессрочно',d.cap=='simple'?'простые %':d.cap=='daily'?'ежедн. капит.':'ежемес. капит.'],'class="clk" data-act="depedit" data-v="'+d.id+'"')))+'</div>'}).join(''):'<div class="box sectiongap"><div class="empty">Добавьте депозит: банк, сумму, ставку и дату открытия.</div></div>')+
  '<p class="hint">Проценты считаются приблизительно по формуле: ежемесячная капитализация или простые проценты за фактические дни, до даты окончания, если она указана. Реальные начисления банка могут отличаться (налог, округление, пополнения). Чтобы сверить, нажмите на депозит и введите остаток из банка.</p>'}
 function depModal(id){
  const old=id?S.dep.list.find(x=>x.id==id):null;
@@ -355,15 +358,15 @@ function depModal(id){
  const body=fields(fld('Банк','bank',old?old.bank:'',{ph:'Например: Kaspi, Halyk, Freedom Bank'})+fld('Название депозита','name',old?old.name||'':'',{ph:'Накопительный, Срочный…'})+
   fld('Валюта','cur',old?old.cur:'KZT',{opts:SCURS})+fld('Сумма на дату','amt',old?nf(num(old.amt),2):'',{num:1})+fld('Ставка, % годовых','rate',old?nf(num(old.rate),2):'',{num:1})+
   fld('Дата открытия или остатка','date',old?old.date:today(),{type:'date'})+fld('Дата окончания (необязательно)','end',old&&old.end?old.end:'',{type:'date'})+
-  fld('Начисление процентов','cap',old?DCAP[old.cap||'monthly']:DCAP.monthly,{opts:[DCAP.monthly,DCAP.simple]})+
+  fld('Начисление процентов','cap',old?DCAP[old.cap||'monthly']:DCAP.monthly,{opts:[DCAP.monthly,DCAP.daily,DCAP.simple]})+fld('Вклад нерезидента','nr',old&&old.nr?'Да':'Нет',{opts:['Нет','Да']})+fld('Налог нерезидента с процентов, %','nrtax',old&&old.nr?nf(num(old.tax),2):'',{num:1,ph:'Например: 15'})+
   (old?fld('Операция сегодня','op','Нет',{opts:['Нет','Пополнить','Снять']})+fld('Сумма операции','opamt','',{num:1}):''))+
   (bk.length?'<p class="hint">Уже есть банки: '+bk.map(esc).join(', ')+'. Пишите название так же, чтобы депозиты собирались в одну группу.</p>':'')+
-  (old?'<p class="hint">Сейчас на депозите (расчётно): <b>'+money(depBal(old),old.cur)+'</b>. «Пополнить» и «Снять» пересчитывают основную сумму на сегодня с учётом начисленных процентов; чтобы сверить с банком, поменяйте «Сумму на дату» и «Дату».</p><div class="rowbtns"><button type="button" data-act="depdel" data-v="'+old.id+'">Удалить депозит</button></div>':'');
+  (old&&old.nr?'<p class="hint">Налог нерезидента с выплаченных процентов удерживается автоматически: из начисления вычитается указанный процент. Удержано (расчётно): <b>'+money(depBal(old,null,true)-depBal(old),old.cur)+'</b>.</p>':'<p class="hint">Если включить «Вклад нерезидента», с каждой выплаты (капитализации) процентов автоматически удерживается указанный налог.</p>')+(old?'<p class="hint">Сейчас на депозите (расчётно): <b>'+money(depBal(old),old.cur)+'</b>. «Пополнить» и «Снять» пересчитывают основную сумму на сегодня с учётом начисленных процентов; чтобы сверить с банком, поменяйте «Сумму на дату» и «Дату».</p><div class="rowbtns"><button type="button" data-act="depdel" data-v="'+old.id+'">Удалить депозит</button></div>':'');
  modal(old?'Изменить депозит':'Новый депозит',body,f=>{
   const a=num(f.amt),r=num(f.rate);if(!(a>=0)||!(f.amt+'').trim())return 'Введите сумму.';if(!(r>=0)||!(f.rate+'').trim())return 'Введите ставку.';if(!f.date)return 'Укажите дату.';
-  if(f.end&&f.end<f.date)return 'Дата окончания раньше даты открытия.';
-  const rec={id:old?old.id:uid(),bank:(f.bank||'').trim(),name:(f.name||'').trim(),cur:f.cur,amt:a,rate:r,date:f.date,end:f.end||'',cap:f.cap==DCAP.simple?'simple':'monthly'};
-  if(old&&f.op&&f.op!='Нет'){const o=num(f.opamt);if(!(o>0))return 'Введите сумму операции.';const cur=depBal(Object.assign({},rec,{amt:old.amt,rate:old.rate,date:old.date,end:old.end,cap:old.cap}));
+  if(f.end&&f.end<f.date)return 'Дата окончания раньше даты открытия.';const nr=f.nr=='Да',tx=num(f.nrtax);if(nr&&!(tx>0&&tx<100))return 'Укажите налог нерезидента в процентах (от 0 до 100).';
+  const rec={id:old?old.id:uid(),bank:(f.bank||'').trim(),name:(f.name||'').trim(),cur:f.cur,amt:a,rate:r,date:f.date,end:f.end||'',cap:f.cap==DCAP.simple?'simple':f.cap==DCAP.daily?'daily':'monthly',nr:nr,tax:nr?tx:0};
+  if(old&&f.op&&f.op!='Нет'){const o=num(f.opamt);if(!(o>0))return 'Введите сумму операции.';const cur=depBal(Object.assign({},rec,{amt:old.amt,rate:old.rate,date:old.date,end:old.end,cap:old.cap,nr:old.nr,tax:old.tax}));
    if(f.op=='Снять'&&o>cur+0.005)return 'Нельзя снять больше, чем есть на депозите ('+money(cur,rec.cur)+').';
    if(rec.amt==old.amt&&rec.date==old.date){rec.amt=Math.round((cur+(f.op=='Снять'?-o:o))*100)/100;rec.date=today()}else{rec.amt=Math.round((rec.amt+(f.op=='Снять'?-o:o))*100)/100}}
   if(old)S.dep.list[S.dep.list.indexOf(old)]=rec;else S.dep.list.push(rec)})}
@@ -559,7 +562,7 @@ function pgSettings(){
  return head('Настройки','Портфели, инструменты и параметры учёта')+'<div class="stack">'+
  '<div class="box"><h2>Обновление приложения</h2><div class="pair"><span>Установленная версия</span><b>'+APP_VER+'</b></div><p class="sub">Установлена актуальная версия.</p><div class="rowbtns"><button data-act="upd">Проверить обновления</button></div></div>'+
  '<div class="box"><div class="between"><h2>Портфели</h2><button data-act="newpf">'+ic('plus')+'Новый портфель</button></div>'+S.pf.map(card).join('')+'</div>'+
- usersBox()+pwaBox()+ratesBox()+menuBox()+
+ usersBox()+lockBox()+pwaBox()+ratesBox()+menuBox()+
  '<div class="box"><h2>Офлайн и резервная копия</h2><p class="sub">Готово к работе офлайн · Копия на устройстве от '+dt+' · Ожидает настройки сервера</p><div class="rowbtns"><button data-act="dl">Скачать копию устройства</button><button data-act="restore">Восстановить из копии</button></div></div>'+
  '<div class="box"><h2>Исходная версия приложения</h2><p class="sub">Приложение целиком сохраняется одним HTML-файлом («kapital-'+APP_VER+'.html»). Файл открывается без интернета; данные портфелей в него не входят — их переносит снимок ниже.</p><div class="rowbtns"><button class="accent" data-act="dlsrc">Скачать исходную версию</button><button data-act="cpsrc">Скопировать исходный код</button></div></div>'+
  '<div class="box"><h2>Снимок всех данных</h2><p class="sub">Портфели, операции, отчёты, обязательства, аренда и настройки сохраняются в JSON. Восстановление выполняется в открытой версии «Капитала».</p><div class="rowbtns"><button data-act="dl">Сохранить снимок</button><button data-act="restore">Развернуть из снимка</button></div></div>'+
@@ -591,7 +594,7 @@ function pgRent(){
 const PAGES={0:pgOverview,1:pgPortfolio,2:pgInstruments,3:pgCalendar,4:pgScen,5:pgMortgage,6:()=>pgNotes('journal','Журнал решений','Решения и изменения инвестиционной стратегии','Записи'),7:()=>pgNotes('notes','Наблюдения','История событий и источников','События'),8:pgSources,9:()=>pgLoan('credit'),10:()=>pgLoan('installment'),11:()=>pgLoan('auto'),12:pgDebts,13:pgConv,14:pgSettings,17:pgSafe,18:pgDeposits,15:pgDividends,16:pgRent};
 function draw(){renderSide();renderTop();$('#app').innerHTML=PAGES[S.page]();fmtAll($('#app'));document.body.classList.remove('menu')}
 let PFV=false;
-window.go=function(n){if(n==1)PFV=false;S.page=n;save();draw();window.scrollTo(0,0)};
+window.go=function(n){if(n==1)PFV=false;const nv=NAV.find(x=>x[0]==n),par=nv&&nv[3];if(par){S.subOpen=S.subOpen||[];if(!S.subOpen.includes(par))S.subOpen.push(par)}S.page=n;save();draw();window.scrollTo(0,0)};
 window.accounts=function(){
  modal('Портфели','<div class="stack">'+S.pf.map((q,i)=>'<div class="between"><b>'+esc(q.name)+(i==S.pi?' <span class="chip">Текущий</span>':'')+'</b>'+(i==S.pi?'':'<button data-act="pick" data-v="'+i+'">Выбрать</button>')+'</div>').join('')+'<button data-act="newpf">'+ic('plus')+'Новый портфель</button></div>',null)};
 
@@ -987,7 +990,8 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,v=t.dataset.v;const p=P();
  if(t.tagName=='SELECT'||t.tagName=='INPUT'&&t.type!='checkbox')return;
  switch(a){
- case 'subtoggle':{const k=S.subClosed=S.subClosed||[],i=k.indexOf(+v);if(i>=0)k.splice(i,1);else k.push(+v);save();renderSide();break}
+ case 'subtoggle':{const k=S.subOpen=S.subOpen||[],i=k.indexOf(+v);if(i>=0)k.splice(i,1);else k.push(+v);save();renderSide();break}
+ case 'navparent':{if(!subOpen(+v)){(S.subOpen=S.subOpen||[]).push(+v);save();renderSide()}else go(+v);break}
  case 'go':if(M.open)M.close();go(+v);break;
  case 'menu':document.body.classList.toggle('menu');break;
  case 'close':M.close();break;
@@ -1033,6 +1037,12 @@ document.addEventListener('click',e=>{
  case 'registry':jsonModal('Общий реестр обязательств',JSON.stringify({loans:S.loans,debts:S.debts},null,2),'Скачивание файлов в этом окне недоступно — скопируйте JSON.');break;
  case 'addrent':rentModal();break;
  case 'rentdep':rentAsk();break;
+ case 'lkon':modal('Включить код доступа',fields(fld('Длина кода','len','4 цифры',{opts:['4 цифры','6 цифр']})),f=>{const n=f.len=='6 цифр'?6:4;setTimeout(()=>lkSetup(n),0)});break
+ case 'lkchg':lkVerify('Смена кода',()=>setTimeout(()=>modal('Новый код',fields(fld('Длина кода','len',LK.len+' цифр'+(LK.len==4?'ы':''),{opts:['4 цифры','6 цифр']})),f=>{const n=f.len=='6 цифр'?6:4;setTimeout(()=>lkSetup(n),0)}),0));break
+ case 'lkoff':lkVerify('Отключить код',()=>{LK={};try{localStorage.removeItem(LKEY)}catch(e){}toast('Код доступа отключён');draw()});break
+ case 'lknow':lkLock(false);break
+ case 'lkdelay':modal('Время блокировки',fields(fld('Блокировать','d',(LKDEL.find(x=>x[1]==(LK.delay==null?60:LK.delay))||LKDEL[1])[0],{opts:LKDEL.map(x=>x[0])})),f=>{LK.delay=(LKDEL.find(x=>x[0]==f.d)||LKDEL[1])[1];lkSave()});break
+ case 'lkbio':{if(LK.bio){LK.bio='';lkSave();draw();toast('Face ID отключён')}else lkBioReg().then(()=>{draw();toast('Face ID включён')}).catch(e=>toast('Face ID не включён: '+(e&&e.message||'отменено')));break}
  case 'delrent':S.rent=null;save();draw();break;
  case 'refreshrate':toast('Обновляю курсы…');refreshRates(true);break;
  case 'autotoggle':S.rates.auto=!S.rates.auto;save();draw();if(S.rates.auto)refreshRates(true);break;
@@ -1071,9 +1081,50 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.n
 document.addEventListener('focusout',e=>{const t=e.target;if(t.dataset&&t.dataset.num){fmtFinal(t,!!t.dataset.dirty);delete t.dataset.dirty;if(t.closest&&t.closest('[data-live]'))live(t)}});
 document.addEventListener('click',e=>{if(document.body.classList.contains('menu')&&!e.target.closest('aside')&&!e.target.closest('[data-act=menu]'))document.body.classList.remove('menu')},true);
 M.addEventListener('click',e=>{if(e.target===M)M.close()});
+/* ---------- блокировка по коду доступа и Face ID ---------- */
+const LKEY='kapital-copy-lock';
+let LK=(()=>{try{return JSON.parse(localStorage.getItem(LKEY))||{}}catch(e){return{}}})();
+const lkSave=()=>{try{localStorage.setItem(LKEY,JSON.stringify(LK))}catch(e){}};
+let LKLOCKED=false,LKHID=0,LKQ=[];
+const LKD=document.createElement('dialog');LKD.id='lock';document.body.appendChild(LKD);
+LKD.addEventListener('cancel',e=>e.preventDefault());
+async function lkHash(pin,salt){const t=salt+':'+pin;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const ch of t)h=((h<<5)+h+ch.charCodeAt(0))>>>0;return 'f'+h.toString(16)}}
+function lkShow(){if(!LKD.open)LKD.showModal()}
+function lkHide(){LKLOCKED=false;if(LKD.open)LKD.close();LKD.innerHTML='';LKD._o=null;const q=LKQ;LKQ=[];q.forEach(f=>f())}
+function lkShield(){LKD.innerHTML='<div class="lkbox"><h2>Капитал</h2></div>';lkShow()}
+function lkPad(o){let v='';LKD._o=o;lkShow();
+ const paint=(msg,err)=>{const dots=Array.from({length:o.len},(_,i)=>'<i class="'+(i<v.length?'on':'')+'"></i>').join('');
+  LKD.innerHTML='<div class="lkbox"><h2>'+o.title+'</h2><p class="lksub">'+(msg||o.sub||'')+'</p><div class="lkdots'+(err?' shake':'')+'">'+dots+'</div><div class="lkpad">'+[1,2,3,4,5,6,7,8,9].map(n=>'<button data-lk="'+n+'">'+n+'</button>').join('')+'<button class="lkb" data-lk="bio"'+(o.bio?'':' style="visibility:hidden"')+'>Face ID</button><button data-lk="0">0</button><button data-lk="del" aria-label="Стереть">⌫</button></div>'+(o.cancel?'<button class="lkc" data-lk="cancel">Отмена</button>':'')+'</div>'};
+ const key=async k=>{if(k=='cancel'){lkHide();return}if(k=='bio'){if(o.bio)lkBio(false);return}if(k=='del'){v=v.slice(0,-1);paint();return}if(!/^\d$/.test(k)||v.length>=o.len)return;v+=k;paint();
+  if(v.length==o.len){const pin=v;const r=await o.onDone(pin);if(typeof r=='string'){v='';paint(r,true)}}};
+ LKD._key=key;paint()}
+LKD.addEventListener('click',e=>{const b=e.target.closest('[data-lk]');if(b&&LKD._key)LKD._key(b.dataset.lk)});
+document.addEventListener('keydown',e=>{if(!LKD.open||!LKD._key)return;if(/^\d$/.test(e.key))LKD._key(e.key);else if(e.key=='Backspace')LKD._key('del')});
+async function lkCheck(pin){if(Date.now()<(LK.until||0))return 'Слишком много попыток. Подождите '+Math.ceil((LK.until-Date.now())/1000)+' с';
+ if(await lkHash(pin,LK.salt)===LK.hash){LK.fails=0;LK.until=0;lkSave();return ''}
+ LK.fails=(LK.fails||0)+1;if(LK.fails>=5)LK.until=Date.now()+30000*Math.pow(2,Math.min(LK.fails-5,4));lkSave();return 'Неверный код'+(LK.fails>=5?'. Подождите немного':'')}
+function lkLock(auto){if(!LK.on)return;LKLOCKED=true;lkPad({title:'Капитал',sub:'Введите код доступа',len:LK.len,bio:!!LK.bio,onDone:async pin=>{const e=await lkCheck(pin);if(e)return e;lkHide()}});if(auto&&LK.bio)lkBio(true)}
+async function lkBio(silent){try{const id=Uint8Array.from(atob(LK.bio),c=>c.charCodeAt(0));await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:id,transports:['internal']}],userVerification:'required',timeout:60000}});LK.fails=0;LK.until=0;lkSave();lkHide();return true}catch(e){if(!silent&&LKD.open){const sub=LKD.querySelector('.lksub');if(sub)sub.textContent='Face ID не сработал. Введите код.'}return false}}
+async function lkBioReg(){if(!window.PublicKeyCredential||!navigator.credentials)throw new Error('нет поддержки');
+ if(PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))throw new Error('на устройстве не настроен Face ID или код-пароль');
+ const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Капитал'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'kapital',displayName:'Капитал'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000,attestation:'none'}});
+ LK.bio=btoa(String.fromCharCode.apply(null,new Uint8Array(c.rawId)));lkSave()}
+function lkSetup(len,done){let first='';
+ lkPad({title:'Новый код доступа',sub:'Придумайте код из '+len+' цифр',len:len,cancel:true,onDone:async p1=>{first=p1;setTimeout(()=>lkPad({title:'Повторите код',sub:'Введите тот же код ещё раз',len:len,cancel:true,onDone:async p2=>{
+  if(p2!==first)return 'Коды не совпадают. Повторите.';
+  LK.salt=uid()+uid();LK.hash=await lkHash(p2,LK.salt);LK.len=len;LK.on=true;LK.fails=0;LK.until=0;if(LK.delay==null)LK.delay=60;lkSave();lkHide();toast('Код доступа сохранён');if(done)done();draw()}}),0)}})}
+function lkVerify(title,cb){lkPad({title:title,sub:'Введите текущий код',len:LK.len,cancel:true,onDone:async pin=>{const e=await lkCheck(pin);if(e)return e;lkHide();cb()}})}
+const LKDEL=[['Сразу',0],['через 1 минуту',60],['через 5 минут',300],['через 15 минут',900]];
+function lockBox(){const on=!!LK.on,dl=(LKDEL.find(x=>x[1]==(LK.delay==null?60:LK.delay))||LKDEL[1])[0];
+ return '<div class="box"><h2>Блокировка приложения</h2><p class="sub">Код доступа и Face ID закрывают вход в приложение на этом устройстве. Это защита экрана от посторонних: данные в памяти телефона не шифруются. Если забыли код, сбросить его можно только очисткой данных сайта — вместе со всеми данными, поэтому делайте «Снимок всех данных».</p>'+
+ '<div class="pair"><span>Код доступа</span><b>'+(on?'включён · '+LK.len+' цифры':'выключен')+'</b></div>'+(on?'<div class="pair"><span>Face ID</span><b>'+(LK.bio?'включён':'выключен')+'</b></div><div class="pair"><span>Блокировать после сворачивания</span><b>'+dl+'</b></div>':'')+
+ '<div class="rowbtns">'+(on?'<button data-act="lknow">Заблокировать сейчас</button><button data-act="lkchg">Сменить код</button><button data-act="lkbio">'+(LK.bio?'Отключить Face ID':'Включить Face ID')+'</button><button data-act="lkdelay">Время блокировки</button><button data-act="lkoff">Отключить код</button>':'<button class="accent" data-act="lkon">Включить код доступа</button>')+'</div></div>'}
+document.addEventListener('visibilitychange',()=>{if(!LK.on)return;if(document.hidden){LKHID=Date.now();if(!LKLOCKED&&!(LKD.open&&LKD._o))lkShield()}else if(!LKLOCKED&&!(LKD.open&&LKD._o&&LKD._o.cancel)){const d=LK.delay==null?60:LK.delay;if(d==0||Date.now()-LKHID>=d*1000)lkLock(true);else lkHide()}});
+
 draw();
-if(U.list.length>1)usersPick();
-refreshRates(false);setTimeout(()=>checkUpdate(false),2500);
+const startUI=()=>{if(U.list.length>1)usersPick();setTimeout(()=>checkUpdate(false),2500)};
+if(LK.on){LKQ.push(startUI);lkLock(true)}else startUI();
+refreshRates(false);
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 })();
 </script>
