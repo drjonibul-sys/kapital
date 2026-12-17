@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='2.2.0';
+const APP_VER='2.3.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -290,14 +290,27 @@ function planCard(p){
 
 /* ---------- итоги по разделам для «Обзора» ---------- */
 const anyU=(p,a,c)=>(c=='TRY'||c=='GEL'||c=='CNY')?a*num(S.safe.kzt[c])/p.fx:toU(p,a,c);
-function safeUSD(p){const b=safeBal();return SCURS.reduce((t,c)=>t+anyU(p,b[c],c),0)}
+function safeUSD(p){const b=safeBal();return SCURS.reduce((t,c)=>t+anyU(p,b[c],c),0)+rentSafe(p).usd}
+const fromAny=(p,u,c)=>(c=='TRY'||c=='GEL'||c=='CNY')?(num(S.safe.kzt[c])?u*p.fx/num(S.safe.kzt[c]):0):fromU(p,u,c);
+function rentDep(){return S.rent&&S.rent.dep?S.dep.list.find(d=>d.id==S.rent.dep)||null:null}
+function rentSafe(p){const d=rentDep();if(!d)return{d:null,bal:0,cur:'KZT',usd:0};const b=depBal(d);return{d:d,bal:b,cur:d.cur,usd:anyU(p,b,d.cur)}}
+function depLabel(d){return[(d.bank||'').trim()||'Без банка',d.name||'Депозит',d.cur].join(' · ')}
+function rentSync(){const r=S.rent;if(!r)return;r.paid=r.paid||{};r.posted=r.posted||{};const p=P(),d=rentDep();if(r.dep&&!d){r.dep='';r.posted={}}
+ const topup=(dd,delta)=>{const cur=depBal(dd);dd.amt=Math.max(0,Math.round((cur+delta)*100)/100);dd.date=today()};
+ Object.keys(r.posted).forEach(m=>{const po=r.posted[m];if(!r.paid[m]||po.dep!=r.dep){const od=S.dep.list.find(x=>x.id==po.dep);if(od)topup(od,-po.amt);delete r.posted[m]}});
+ if(d)Object.keys(r.paid).forEach(m=>{if(!r.paid[m]||r.posted[m])return;const a=Math.round(fromAny(p,num(r.rate)/p.fx,d.cur)*100)/100;topup(d,a);r.posted[m]={dep:d.id,amt:a,cur:d.cur}})}
+function rentAsk(after){const L=S.dep.list,none='Не учитывать на депозите';
+ if(!L.length){toast('Сначала создайте депозит на вкладке «Депозиты» — на него будет поступать аренда');return}
+ const cur=rentDep();
+ modal('На каком депозите учитывать аренду?','<p class="sub">Арендные платежи будут зачисляться и накапливаться на выбранном депозите. Этот депозит учитывается в «Сейфе» с пометкой *Аренда.</p>'+fields(fld('Депозит','dep',cur?depLabel(cur):none,{opts:[none].concat(L.map(depLabel)),wide:1})),f=>{
+  const d=L.find(x=>depLabel(x)==f.dep);S.rent.dep=d?d.id:'';S.rent.depAsked=true;rentSync()})}
 function depBal(d,asOf){asOf=asOf||today();const end=d.end&&d.end<asOf?d.end:asOf;const a=num(d.amt),r=num(d.rate)/100;
  if(!d.date||end<=d.date)return a;const d0=new Date(d.date+'T00:00:00'),d1=new Date(end+'T00:00:00');
  if(d.cap=='simple')return a*(1+r*(d1-d0)/864e5/365);
  let m=(d1.getFullYear()-d0.getFullYear())*12+d1.getMonth()-d0.getMonth(),an=new Date(d0);an.setMonth(an.getMonth()+m);
  if(an>d1){m--;an=new Date(d0);an.setMonth(an.getMonth()+m)}
  return a*Math.pow(1+r/12,m)*(1+r/365*((d1-an)/864e5))}
-function depTotals(p){const L=S.dep.list;let usd=0,base=0,wr=0;const by={},banks={};
+function depTotals(p){const L=S.dep.list.filter(d=>!(S.rent&&S.rent.dep==d.id));let usd=0,base=0,wr=0;const by={},banks={};
  L.forEach(d=>{const b=depBal(d),u=anyU(p,b,d.cur),bu=anyU(p,num(d.amt),d.cur);usd+=u;base+=bu;wr+=u*num(d.rate);by[d.cur]=(by[d.cur]||0)+b;banks[(d.bank||'Без банка').trim()||'Без банка']=1});
  return{usd:usd,base:base,accr:usd-base,avg:usd?wr/usd:0,month:usd?wr/100/12:0,by:by,n:L.length,banks:Object.keys(banks).length}}
 function liab(p){
@@ -308,13 +321,13 @@ function liab(p){
 function pgOverview(){
  const p=P(),sh=u=>show(p,u),sg=v=>(v<0?'−':'')+show(p,Math.abs(v));
  const pc=S.pf.map(q=>calc(q)),pfV=pc.reduce((t,c)=>t+c.act,0),pfI=pc.reduce((t,c)=>t+c.inv,0),pfG=pfV-pfI;
- const sf=safeUSD(p),dp=depTotals(p),L=liab(p),R=S.rent,rm=R?rentMonths(R).filter(m=>R.paid&&R.paid[m]).length:0,rr=R?rm*num(R.rate)/p.fx:0,net=pfV+sf+dp.usd+rr-L.tot;
+ const sf=safeUSD(p),dp=depTotals(p),L=liab(p),net=pfV+sf+dp.usd-L.tot;
  const arr=ic('arrow');
- const netT='<div class="otile net"><div class="ot"><span class="sq">'+ic('wallet')+'</span>Общий финансовый итог</div><div class="big">'+sg(net)+'</div><div class="osub">Портфели + сейф + депозиты'+(R?' + арендные платежи':'')+' − долговые обязательства · по курсу оценки</div>'+
-  '<div class="comp"><div><small>Портфели</small><b>'+sh(pfV)+'</b></div><div><small>Сейф</small><b>'+sh(sf)+'</b></div><div><small>Депозиты</small><b>'+sh(dp.usd)+'</b></div>'+(R?'<button class="compbtn" data-act="go" data-v="16"><small>Аренда квартиры</small><b>'+sh(rr)+'</b><small>получено '+rm+' мес. · '+money(num(R.rate),'KZT')+'/мес.</small></button>':'')+'<div><small>Долги и кредиты</small><b>−'+sh(L.tot)+'</b></div></div></div>';
+ const netT='<div class="otile net"><div class="ot"><span class="sq">'+ic('wallet')+'</span>Общий финансовый итог</div><div class="big">'+sg(net)+'</div><div class="osub">Портфели + сейф + депозиты − долговые обязательства · по курсу оценки</div>'+
+  '<div class="comp"><div><small>Портфели</small><b>'+sh(pfV)+'</b></div><div><small>Сейф</small><b>'+sh(sf)+'</b></div><div><small>Депозиты</small><b>'+sh(dp.usd)+'</b></div>'+'<div><small>Долги и кредиты</small><b>−'+sh(L.tot)+'</b></div></div></div>';
  const pfT='<button class="otile" data-act="go" data-v="1"><div class="ot"><span class="sq">'+ic('brief')+'</span>Размер портфелей<span class="go">'+arr+'</span></div><div class="big">'+sh(pfV)+'</div><div class="osub">Портфелей: '+S.pf.length+' · вложено '+sh(pfI)+'<br><b class="'+(pfG>=0?'capital-up':'capital-down')+'">'+(pfG>=0?'+':'−')+sh(Math.abs(pfG))+(pfI?' ('+(pfG>=0?'+':'−')+nf(Math.abs(pfG/pfI*100),1)+'%)':'')+'</b></div></button>';
- const bs=safeBal(),sfCur=SCURS.filter(c=>bs[c]>0.004).map(c=>money(bs[c],c)).join(' · ');
- const sfT='<button class="otile" data-act="go" data-v="17"><div class="ot"><span class="sq gold">'+ic('safe')+'</span>Средства в сейфе<span class="go">'+arr+'</span></div><div class="big">'+sh(sf)+'</div><div class="osub">'+(sfCur||'Наличных пока нет')+'</div></button>';
+ const RS=rentSafe(p),bs=safeBal(),sfCur=SCURS.filter(c=>bs[c]>0.004).map(c=>money(bs[c],c)).join(' · ');
+ const sfT='<button class="otile" data-act="go" data-v="17"><div class="ot"><span class="sq gold">'+ic('safe')+'</span>Средства в сейфе<span class="go">'+arr+'</span></div><div class="big">'+sh(sf)+'</div><div class="osub">'+(sfCur||'Наличных пока нет')+(RS.d?'<br>*Аренда: '+money(RS.bal,RS.cur):'')+'</div></button>';
  const dpT='<button class="otile" data-act="go" data-v="18"><div class="ot"><span class="sq purple">'+ic('bank')+'</span>Накопительные депозиты<span class="go">'+arr+'</span></div><div class="big">'+sh(dp.usd)+'</div><div class="osub">'+(dp.n?'Депозитов: '+dp.n+' · банков: '+dp.banks+' · средняя ставка '+nf(dp.avg,2)+'%<br>Начислено (расчётно): '+sh(dp.accr):'Депозитов пока нет. Нажмите, чтобы добавить.')+'</div></button>';
  const dbT='<div class="otile"><div class="ot"><span class="sq purple">'+ic('card')+'</span>Долговые обязательства</div><div class="big capital-down">'+sh(L.tot)+'</div>'+L.rows.map(r=>'<button class="orow" data-act="go" data-v="'+r.pg+'"><span>'+r.t+'</span><b>'+(r.v?sh(r.v):'—')+'</b></button>').join('')+'<div class="osub" style="margin-top:8px">'+(L.owed?'Мне должны (не входит в итог): '+sh(L.owed)+'<br>':'')+'Кредиты и рассрочки — остаток платежей по графику.</div></div>';
  return head('Обзор',esc(S.pf.length>1?'Все портфели':P().name)+' · Общий финансовый итог и основные разделы',pills(p))+netT+'<div class="otiles" style="margin-top:16px">'+pfT+sfT+dpT+dbT+'</div>'+
@@ -323,15 +336,15 @@ function pgOverview(){
 const DCAP={monthly:'Капитализация ежемесячно',simple:'Простые проценты (без капитализации)'};
 function pgDeposits(){
  const p=P(),T=depTotals(p),sh=u=>show(p,u),L=S.dep.list;
- const groups={};L.forEach(d=>{const b=(d.bank||'').trim()||'Без банка';(groups[b]=groups[b]||[]).push(d)});
+ const groups={};L.forEach(d=>{const b=(d.bank||'').trim()||'Без банка';(groups[b]=groups[b]||[]).push(d)});const RID=S.rent&&S.rent.dep;
  const byCur=Object.keys(T.by).map(c=>money(T.by[c],c)).join(' · ');
  return head('Депозиты','Накопительные и срочные депозиты в разных банках',pills(p))+
  '<div class="obmetrics" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"><div class="box"><small>Всего на депозитах</small><div class="balance-value">'+sh(T.usd)+'</div><p class="sub">'+(byCur||'—')+'</p></div>'+
  '<div class="box"><small>Внесено (основная сумма)</small><div class="balance-value">'+sh(T.base)+'</div></div><div class="box"><small>Начислено (расчётно)</small><div class="balance-value capital-up">'+sh(T.accr)+'</div></div>'+
  '<div class="box"><small>Средняя ставка</small><div class="balance-value">'+nf(T.avg,2)+'%</div><p class="sub">≈ '+sh(T.month)+' процентов в месяц</p></div></div>'+
  '<div class="box"><div class="between"><h2>Мои депозиты</h2><button class="accent" data-act="depadd">'+ic('plus')+'Добавить депозит</button></div></div>'+
- (L.length?Object.keys(groups).sort().map(b=>{const g=groups[b],sub=g.reduce((t,d)=>t+anyU(p,depBal(d),d.cur),0);
-  return '<div class="box sectiongap"><div class="between"><h2>'+esc(b)+'</h2><b>'+sh(sub)+'</b></div>'+table(['Депозит','Сумма с процентами','Ставка','С даты','До','Начисление'],g.map(d=>tr([esc(d.name||'Депозит'),'<b>'+money(depBal(d),d.cur)+'</b>',nf(num(d.rate),2)+'%',fd(d.date),d.end?fd(d.end):'бессрочно',d.cap=='simple'?'простые %':'ежемес. капит.'],'class="clk" data-act="depedit" data-v="'+d.id+'"')))+'</div>'}).join(''):'<div class="box sectiongap"><div class="empty">Добавьте депозит: банк, сумму, ставку и дату открытия.</div></div>')+
+ (L.length?Object.keys(groups).sort().map(b=>{const g=groups[b],sub=g.reduce((t,d)=>t+(d.id==RID?0:anyU(p,depBal(d),d.cur)),0);
+  return '<div class="box sectiongap"><div class="between"><h2>'+esc(b)+'</h2><b>'+sh(sub)+'</b></div>'+table(['Депозит','Сумма с процентами','Ставка','С даты','До','Начисление'],g.map(d=>tr([esc(d.name||'Депозит')+(d.id==RID?' <b>*Аренда</b> <small>(учитывается в Сейфе)</small>':''),'<b>'+money(depBal(d),d.cur)+'</b>',nf(num(d.rate),2)+'%',fd(d.date),d.end?fd(d.end):'бессрочно',d.cap=='simple'?'простые %':'ежемес. капит.'],'class="clk" data-act="depedit" data-v="'+d.id+'"')))+'</div>'}).join(''):'<div class="box sectiongap"><div class="empty">Добавьте депозит: банк, сумму, ставку и дату открытия.</div></div>')+
  '<p class="hint">Проценты считаются приблизительно по формуле: ежемесячная капитализация или простые проценты за фактические дни, до даты окончания, если она указана. Реальные начисления банка могут отличаться (налог, округление, пополнения). Чтобы сверить, нажмите на депозит и введите остаток из банка.</p>'}
 function depModal(id){
  const old=id?S.dep.list.find(x=>x.id==id):null;
@@ -477,11 +490,11 @@ function debtList(dir){
 const SK=o=>String(o.ts||0).padStart(15,'0')+o.id;
 function safeBal(upTo){const b={};SCURS.forEach(c=>b[c]=0);(S.safe.ops||[]).forEach(o=>{if(upTo&&o.id==upTo)return;b[o.cur]=(b[o.cur]||0)+(o.type=='in'?1:-1)*num(o.amt)});Object.keys(b).forEach(c=>b[c]=Math.round(b[c]*100)/100);return b}
 function pgSafe(){
- const p=P(),b=safeBal(),K=S.safe.kzt;const usd=b.USD+b.KZT/p.fx+(num(p.rub)?b.RUB/num(p.rub):0)+['TRY','GEL','CNY'].reduce((a,c)=>a+b[c]*num(K[c])/p.fx,0);
+ const p=P(),b=safeBal(),K=S.safe.kzt,RS=rentSafe(p);const usd=b.USD+b.KZT/p.fx+(num(p.rub)?b.RUB/num(p.rub):0)+['TRY','GEL','CNY'].reduce((a,c)=>a+b[c]*num(K[c])/p.fx,0)+RS.usd;
  const list=(S.safe.ops||[]).slice().sort((x,y)=>(y.date+SK(y))<(x.date+SK(x))?-1:1);
  const run={};SCURS.forEach(c=>run[c]=0);const after={};(S.safe.ops||[]).slice().sort((x,y)=>(x.date+SK(x))<(y.date+SK(y))?-1:1).forEach(o=>{run[o.cur]+=(o.type=='in'?1:-1)*num(o.amt);after[o.id]=run[o.cur]});
  return head('Сейф','Наличные деньги, которые хранятся дома')+
- '<div class="obmetrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+SCURS.map(c=>'<div class="box"><small>Наличные '+c+' · '+SNAME[c]+'</small><div class="balance-value">'+money(b[c],c)+'</div></div>').join('')+'<div class="box"><small>Всего в пересчёте</small><div class="balance-value">'+money(usd,'USD')+'</div><p class="sub">≈ '+money(usd*p.fx,'KZT')+' по курсу '+nf(p.fx,2)+NB+'₸'+(b.RUB&&!num(p.rub)?' · рубли не учтены: задайте курс RUB':'')+(['TRY','GEL','CNY'].some(c=>b[c])?' · лира, лари и юань по курсу НБ РК'+(S.safe.kztAuto?' от '+fd(S.safe.kztAuto):' (ориентировочный, пока не обновлён)'):'')+'</p></div></div>'+
+ '<div class="obmetrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+SCURS.map(c=>'<div class="box"><small>Наличные '+c+' · '+SNAME[c]+'</small><div class="balance-value">'+money(b[c],c)+'</div></div>').join('')+(RS.d?'<div class="box"><small>*Аренда · '+esc(depLabel(RS.d))+'</small><div class="balance-value">'+money(RS.bal,RS.cur)+'</div><p class="sub">накопленные арендные платежи (депозит)</p></div>':'')+'<div class="box"><small>Всего в пересчёте</small><div class="balance-value">'+money(usd,'USD')+'</div><p class="sub">≈ '+money(usd*p.fx,'KZT')+' по курсу '+nf(p.fx,2)+NB+'₸'+(b.RUB&&!num(p.rub)?' · рубли не учтены: задайте курс RUB':'')+(['TRY','GEL','CNY'].some(c=>b[c])?' · лира, лари и юань по курсу НБ РК'+(S.safe.kztAuto?' от '+fd(S.safe.kztAuto):' (ориентировочный, пока не обновлён)'):'')+'</p></div></div>'+
  '<div class="box"><div class="rowbtns" style="margin:0 0 14px"><button class="accent" data-act="safein">'+ic('plus')+'Положить в сейф</button><button data-act="safeout">Взять из сейфа</button><button data-act="safecheck">Сверить остаток</button><button data-act="saferates">Курсы лиры, лари, юаня</button></div>'+
  (list.length?table(['Дата','Операция','Сумма','Остаток по валюте','Комментарий'],list.map(o=>tr([fd(o.date),o.type=='in'?'Положил':'Взял',(o.type=='in'?'+':'−')+money(num(o.amt),o.cur),money(after[o.id]||0,o.cur),esc(o.note||'')],'class="clk" data-act="safeop" data-v="'+o.id+'"'))):'<p class="sub">Записей пока нет. Нажмите «Положить в сейф» и внесите наличные, которые лежат дома.</p>')+
  '<p class="hint">Сейф ведётся отдельно от портфеля и не влияет на остатки денег в портфелях. Нажмите на строку, чтобы изменить или удалить запись.</p></div>'}
@@ -569,7 +582,7 @@ function pgRent(){
  const it=(a,b)=>'<div class="box"><small>'+a+'</small><div class="balance-value">'+b+'</div></div>';
  return h+'<div class="box"><div class="between"><h2>'+esc(r.name)+'</h2><div class="rowbtns" style="margin:0"><button data-act="addrent">Изменить</button><button data-act="delrent">Удалить</button></div></div><p class="sub">Арендатор: '+esc(r.tenant||'—')+' · договор '+fd(r.start)+' — '+fd(r.end)+' · платёж '+(r.day||'—')+'-го числа</p></div>'+
  '<div class="obmetrics sectiongap">'+it('Стоимость покупки',money(num(r.cost),'KZT'))+it('Аренда в месяц',money(num(r.rate),'KZT'))+it('Доходность в год',num(r.cost)?pct(yr/num(r.cost)*100):'—')+it('Окупаемость, лет',net>0?nf(num(r.cost)/net,1):'—')+it('Получено от арендатора',money(got,'KZT'))+it('Осталось вернуть',money(Math.max(num(r.cost)-got,0),'KZT'))+'</div>'+
- '<div class="box"><div class="between"><h2>Платежи арендатора</h2><label class="line"><input type="checkbox" data-act="rdep"'+(r.depOk?' checked':'')+'> Депозит '+money(num(r.depositDue),'KZT')+' получен</label></div>'+
+ '<div class="box sectiongap"><div class="between"><div><h2>Учёт арендных платежей</h2><p class="sub">'+(rentDep()?'Депозит: <b>'+esc(depLabel(rentDep()))+'</b> · накоплено '+money(depBal(rentDep()),rentDep().cur)+' · в «Сейфе» с пометкой *Аренда. Отметка «Оплачено» зачисляет аренду на депозит, снятие отметки — возвращает.':'Депозит не выбран: оплаченные месяцы не попадают в общий итог. Выберите депозит, куда поступает аренда.')+'</p></div><button data-act="rentdep">'+(rentDep()?'Сменить депозит':'Выбрать депозит')+'</button></div></div>'+'<div class="box"><div class="between"><h2>Платежи арендатора</h2><label class="line"><input type="checkbox" data-act="rdep"'+(r.depOk?' checked':'')+'> Депозит '+money(num(r.depositDue),'KZT')+' получен</label></div>'+
  table(['Месяц','Аренда','Коммунальные','Оплачено'],ms.map(m=>tr([m.slice(5)+'.'+m.slice(0,4),money(num(r.rate),'KZT'),money(num(r.utilities),'KZT'),'<input type="checkbox" data-act="rpaid" data-v="'+m+'"'+(r.paid&&r.paid[m]?' checked':'')+'>'])))+'</div>'}
 
 const PAGES={0:pgOverview,1:pgPortfolio,2:pgInstruments,3:pgCalendar,4:pgScen,5:pgMortgage,6:()=>pgNotes('journal','Журнал решений','Решения и изменения инвестиционной стратегии','Записи'),7:()=>pgNotes('notes','Наблюдения','История событий и источников','События'),8:pgSources,9:()=>pgLoan('credit'),10:()=>pgLoan('installment'),11:()=>pgLoan('auto'),12:pgDebts,13:pgConv,14:pgSettings,17:pgSafe,18:pgDeposits,15:pgDividends,16:pgRent};
@@ -944,7 +957,7 @@ function repayModal(dir){
  modal(dir=='in'?'Я вернул долг':'Мне вернули долг',fields(fld('Человек','id',l[0].id,{wide:1,opts:[]}).replace('<select name="id"></select>','<select name="id">'+l.map(d=>'<option value="'+d.id+'">'+esc(d.name)+' — '+money(debtOut(d),d.cur)+'</option>').join('')+'</select>')+fld('Сумма возврата','amt','',{num:1})+fld('Дата','date',today(),{type:'date'})),f=>{const d=S.debts.find(x=>x.id==f.id);const a=num(f.amt);if(!d||a<=0)return 'Введите сумму.';if(a>debtOut(d)+1e-9)return 'Сумма больше остатка долга.';d.rep.push({date:f.date,amt:a})})}
 function rentModal(){
  const r=S.rent||{name:'',cost:'',tenant:'',start:today(),end:'',rate:'',depositDue:'',utilities:'0',day:'1'};
- modal('Карточка квартиры',fields(fld('Адрес или название квартиры','name',r.name,{wide:1})+fld('Стоимость покупки квартиры, ₸','cost',r.cost?nf(num(r.cost),0):'',{num:1})+fld('Арендатор','tenant',r.tenant)+fld('Начало договора','start',r.start,{type:'date'})+fld('Окончание договора','end',r.end,{type:'date'})+fld('Аренда в месяц, ₸','rate',r.rate?nf(num(r.rate),0):'',{num:1})+fld('Депозит по договору, ₸','depositDue',r.depositDue?nf(num(r.depositDue),0):'',{num:1})+fld('План коммунальных расходов в месяц, ₸','utilities',nf(num(r.utilities),0),{num:1})+fld('День платежа','day',r.day,{num:1,int:1})),f=>{if(!f.name.trim())return 'Укажите адрес или название.';if(num(f.cost)<=0)return 'Укажите стоимость покупки.';if(!f.start||!f.end||f.end<f.start)return 'Проверьте даты договора.';S.rent=Object.assign({paid:{},depOk:false},S.rent||{},{name:f.name.trim(),cost:num(f.cost),tenant:f.tenant,start:f.start,end:f.end,rate:num(f.rate),depositDue:num(f.depositDue),utilities:num(f.utilities),day:f.day})})}
+ modal('Карточка квартиры',fields(fld('Адрес или название квартиры','name',r.name,{wide:1})+fld('Стоимость покупки квартиры, ₸','cost',r.cost?nf(num(r.cost),0):'',{num:1})+fld('Арендатор','tenant',r.tenant)+fld('Начало договора','start',r.start,{type:'date'})+fld('Окончание договора','end',r.end,{type:'date'})+fld('Аренда в месяц, ₸','rate',r.rate?nf(num(r.rate),0):'',{num:1})+fld('Депозит по договору, ₸','depositDue',r.depositDue?nf(num(r.depositDue),0):'',{num:1})+fld('План коммунальных расходов в месяц, ₸','utilities',nf(num(r.utilities),0),{num:1})+fld('День платежа','day',r.day,{num:1,int:1})+(S.dep.list.length?fld('Депозит для арендных платежей','rdepsel',rentDep()?depLabel(rentDep()):'Не учитывать на депозите',{opts:['Не учитывать на депозите'].concat(S.dep.list.map(depLabel)),wide:1}):'')),f=>{if(!f.name.trim())return 'Укажите адрес или название.';if(num(f.cost)<=0)return 'Укажите стоимость покупки.';if(!f.start||!f.end||f.end<f.start)return 'Проверьте даты договора.';S.rent=Object.assign({paid:{},depOk:false},S.rent||{},{name:f.name.trim(),cost:num(f.cost),tenant:f.tenant,start:f.start,end:f.end,rate:num(f.rate),depositDue:num(f.depositDue),utilities:num(f.utilities),day:f.day});if(f.rdepsel!==undefined){const dd=S.dep.list.find(x=>depLabel(x)==f.rdepsel);S.rent.dep=dd?dd.id:''}rentSync()})}
 function jsonModal(title,txt,note){
  modal(title,'<p class="sub">'+note+'</p><textarea class="json sectiongap" id="jt" readonly>'+esc(txt)+'</textarea><div class="rowbtns"><button type="button" data-act="copyjt">Скопировать</button></div>',null)}
 function csvOps(p){return 'date;type;name;currency;amount;status\n'+p.ops.map(o=>[o.date,o.type,o.name,o.cur,o.amt,o.status].join(';')).join('\n')}
@@ -983,7 +996,7 @@ document.addEventListener('click',e=>{
  case 'pfall':PFV=false;draw();window.scrollTo(0,0);break;
  case 'depadd':depModal();break;
  case 'depedit':depModal(v);break;
- case 'depdel':{S.dep.list=S.dep.list.filter(x=>x.id!=v);M.close();save();draw();toast('Депозит удалён');break}
+ case 'depdel':{S.dep.list=S.dep.list.filter(x=>x.id!=v);if(S.rent&&S.rent.dep==v){S.rent.dep='';S.rent.posted={}}M.close();save();draw();toast('Депозит удалён');break}
  case 'newpf':modal('Новый портфель',fields(fld('Название','name','',{wide:1})+fld('Курс KZT за 1 USD','fx','500',{num:1})+fld('Курс RUB за 1 USD (для учёта в рублях)','rub','',{num:1})+fld('Дата курсов','date',today(),{type:'date'})),f=>{if(!f.name.trim())return 'Укажите название.';const q=blank(f.name.trim());q.fx=num(f.fx)||500;q.rub=f.rub?num(f.rub):'';q.date=f.date;S.pf.push(q);S.pi=S.pf.length-1});break;
  case 'rename':{const q=S.pf[+v];modal('Переименовать портфель',fields(fld('Название','name',q.name,{wide:1})),f=>{if(!f.name.trim())return 'Укажите название.';q.name=f.name.trim()});break}
  case 'users':usersPick();break;
@@ -1015,6 +1028,7 @@ document.addEventListener('click',e=>{
  case 'ddel':S.debts=S.debts.filter(d=>d.id!=v);save();draw();break;
  case 'registry':jsonModal('Общий реестр обязательств',JSON.stringify({loans:S.loans,debts:S.debts},null,2),'Скачивание файлов в этом окне недоступно — скопируйте JSON.');break;
  case 'addrent':rentModal();break;
+ case 'rentdep':rentAsk();break;
  case 'delrent':S.rent=null;save();draw();break;
  case 'refreshrate':toast('Обновляю курсы…');refreshRates(true);break;
  case 'autotoggle':S.rates.auto=!S.rates.auto;save();draw();if(S.rates.auto)refreshRates(true);break;
@@ -1038,7 +1052,7 @@ document.addEventListener('change',e=>{
  if(t.dataset.act=='mtoggle'){const n=+t.dataset.v;S.hide=S.hide||[];if(t.checked)S.hide=S.hide.filter(x=>x!=n);else if(!S.hide.includes(n))S.hide.push(n);save();renderSide();return}
  if(t.dataset.act=='dfilter'){S.dflt=t.value;draw();return}
  if(t.dataset.act=='lpaid'){const [id,i]=t.dataset.v.split(':');const l=S.loans.find(x=>x.id==id);l.paid=l.paid||{};if(t.checked)l.paid[i]=true;else delete l.paid[i];const d=t.closest('details');save();const open=d&&d.open;draw();return}
- if(t.dataset.act=='rpaid'){S.rent.paid=S.rent.paid||{};if(t.checked)S.rent.paid[t.dataset.v]=true;else delete S.rent.paid[t.dataset.v];save();draw();return}
+ if(t.dataset.act=='rpaid'){S.rent.paid=S.rent.paid||{};if(t.checked)S.rent.paid[t.dataset.v]=true;else delete S.rent.paid[t.dataset.v];rentSync();save();draw();if(t.checked&&!S.rent.dep&&!S.rent.depAsked)rentAsk();return}
  if(t.dataset.act=='rdep'){S.rent.depOk=t.checked;save();draw();return}
  live(t)});
 document.addEventListener('input',e=>live(e.target));
