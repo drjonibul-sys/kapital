@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='2.1.1';
+const APP_VER='2.2.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -308,10 +308,10 @@ function liab(p){
 function pgOverview(){
  const p=P(),sh=u=>show(p,u),sg=v=>(v<0?'−':'')+show(p,Math.abs(v));
  const pc=S.pf.map(q=>calc(q)),pfV=pc.reduce((t,c)=>t+c.act,0),pfI=pc.reduce((t,c)=>t+c.inv,0),pfG=pfV-pfI;
- const sf=safeUSD(p),dp=depTotals(p),L=liab(p),net=pfV+sf+dp.usd-L.tot;
+ const sf=safeUSD(p),dp=depTotals(p),L=liab(p),R=S.rent,rm=R?rentMonths(R).filter(m=>R.paid&&R.paid[m]).length:0,rr=R?rm*num(R.rate)/p.fx:0,net=pfV+sf+dp.usd+rr-L.tot;
  const arr=ic('arrow');
- const netT='<div class="otile net"><div class="ot"><span class="sq">'+ic('wallet')+'</span>Общий финансовый итог</div><div class="big">'+sg(net)+'</div><div class="osub">Портфели + сейф + депозиты − долговые обязательства · по курсу оценки</div>'+
-  '<div class="comp"><div><small>Портфели</small><b>'+sh(pfV)+'</b></div><div><small>Сейф</small><b>'+sh(sf)+'</b></div><div><small>Депозиты</small><b>'+sh(dp.usd)+'</b></div>'+'<div><small>Долги и кредиты</small><b>−'+sh(L.tot)+'</b></div></div></div>';
+ const netT='<div class="otile net"><div class="ot"><span class="sq">'+ic('wallet')+'</span>Общий финансовый итог</div><div class="big">'+sg(net)+'</div><div class="osub">Портфели + сейф + депозиты'+(R?' + арендные платежи':'')+' − долговые обязательства · по курсу оценки</div>'+
+  '<div class="comp"><div><small>Портфели</small><b>'+sh(pfV)+'</b></div><div><small>Сейф</small><b>'+sh(sf)+'</b></div><div><small>Депозиты</small><b>'+sh(dp.usd)+'</b></div>'+(R?'<button class="compbtn" data-act="go" data-v="16"><small>Аренда квартиры</small><b>'+sh(rr)+'</b><small>получено '+rm+' мес. · '+money(num(R.rate),'KZT')+'/мес.</small></button>':'')+'<div><small>Долги и кредиты</small><b>−'+sh(L.tot)+'</b></div></div></div>';
  const pfT='<button class="otile" data-act="go" data-v="1"><div class="ot"><span class="sq">'+ic('brief')+'</span>Размер портфелей<span class="go">'+arr+'</span></div><div class="big">'+sh(pfV)+'</div><div class="osub">Портфелей: '+S.pf.length+' · вложено '+sh(pfI)+'<br><b class="'+(pfG>=0?'capital-up':'capital-down')+'">'+(pfG>=0?'+':'−')+sh(Math.abs(pfG))+(pfI?' ('+(pfG>=0?'+':'−')+nf(Math.abs(pfG/pfI*100),1)+'%)':'')+'</b></div></button>';
  const bs=safeBal(),sfCur=SCURS.filter(c=>bs[c]>0.004).map(c=>money(bs[c],c)).join(' · ');
  const sfT='<button class="otile" data-act="go" data-v="17"><div class="ot"><span class="sq gold">'+ic('safe')+'</span>Средства в сейфе<span class="go">'+arr+'</span></div><div class="big">'+sh(sf)+'</div><div class="osub">'+(sfCur||'Наличных пока нет')+'</div></button>';
