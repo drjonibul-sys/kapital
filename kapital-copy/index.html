@@ -31,7 +31,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 .otile{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid #dde6e6;border-radius:12px;padding:18px;margin:0}button.otile{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}button.otile:hover{border-color:#1f7d66}.otile .ot{display:flex;align-items:center;gap:10px;font-weight:600;color:#486367}.otile .big{font-size:26px;font-weight:650;margin:10px 0 4px}.otile .osub{font-size:12px;color:#486367;line-height:1.4}.otile .go{margin-left:auto;color:#1f7d66}
 .otile.net{background:#0f3d3a;border-color:#0f3d3a;color:#fff}.otile.net .ot,.otile.net .osub{color:#b9d6d0}.otile.net .big{font-size:34px}.otile.net .comp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}.otile.net .comp div{background:rgba(255,255,255,.09);border-radius:8px;padding:10px}.otile.net .compbtn{display:block;text-align:left;background:rgba(255,255,255,.09);border:0;border-radius:8px;padding:10px;color:#fff;font:inherit;margin:0}.otile.net .compbtn:hover{background:rgba(255,255,255,.16)}.otile.net .comp small{display:block;color:#b9d6d0;font-size:11px}.otile.net .comp b{font-size:15px}
 .orow{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-top:1px solid #e3eaea;background:none;border-radius:0;padding:9px 0;font:inherit;color:inherit;margin:0}.orow:hover b{color:#1f7d66}.otiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-bottom:18px}.otiles>.otile{height:100%}
-.newtag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#dcefe8;color:#11754e;font-size:10px;font-weight:700;vertical-align:middle}.clk{cursor:pointer}.clk:hover td{background:#f4f9f7}.ver{margin:12px 5px 0;font-size:11px;color:#90abaa}.mrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #edf1f1}.mrow input{width:auto}.mgrp{font-size:11px;letter-spacing:1px;color:#718487;margin:14px 0 2px;font-weight:650}
+.newtag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#dcefe8;color:#11754e;font-size:10px;font-weight:700;vertical-align:middle}.clk{cursor:pointer}.clk:hover td{background:#f4f9f7}.nav.subnav{padding-left:36px;font-size:13px}.nav .chev{margin-left:auto;display:inline-flex;padding:4px;border-radius:6px}.nav .chev:hover{background:rgba(0,0,0,.07)}.nav .chev svg{width:14px;height:14px;transition:transform .15s;transform:rotate(90deg)}.nav .chev.open svg{transform:rotate(-90deg)}.ver{margin:12px 5px 0;font-size:11px;color:#90abaa}.mrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #edf1f1}.mrow input{width:auto}.mgrp{font-size:11px;letter-spacing:1px;color:#718487;margin:14px 0 2px;font-weight:650}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='2.3.0';
+const APP_VER='2.4.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -195,18 +195,21 @@ function sched(l){
 
 /* ---------- каркас ---------- */
 const NAV=[
- ['g','ПОРТФЕЛЬ'],[0,'Обзор','home'],[1,'Портфель','brief'],[2,'Инструменты','chart'],[3,'Календарь выплат','cal'],[15,'Дивиденды и купоны','coin'],[13,'Конвертер валют','swap'],[17,'Сейф','safe'],[18,'Депозиты','bank'],
+ ['g','ПОРТФЕЛЬ'],[0,'Обзор','home'],[1,'Портфель','brief'],[2,'Инструменты','chart'],[3,'Календарь выплат','cal',2],[15,'Дивиденды и купоны','coin',2],[13,'Конвертер валют','swap'],[17,'Сейф','safe'],[18,'Депозиты','bank'],
  ['g','ПЛАНИРОВАНИЕ'],[4,'Сценарии','spark'],[5,'Ипотека','home'],[16,'Аренда','key'],[6,'Журнал решений','book'],[7,'Наблюдения','eye'],
  ['g','ОБЯЗАТЕЛЬСТВА'],[9,'Кредит','card'],[10,'Рассрочка','bag'],[11,'Автокредит','car'],[12,'Долги','users'],
  ['d'],[14,'Настройки','gear'],[8,'Источники','link']];
 const TITLES={0:'Обзор',1:'Портфель',2:'Инструменты',3:'Календарь выплат',4:'Сценарии',5:'Ипотека',6:'Журнал решений',7:'Наблюдения',8:'Источники',9:'Кредит',10:'Рассрочка',11:'Автокредит',12:'Долги',13:'Конвертер валют',14:'Настройки',15:'Дивиденды и купоны',16:'Аренда',17:'Сейф',18:'Депозиты'};
+function subOpen(id){const k=S.subClosed||[];if(NAV.some(n=>n[3]==id&&n[0]==S.page))return true;return !k.includes(id)}
 function renderSide(){
  let h='<div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg></span>Капитал</div>';
  const hid=S.hide||[];let pend='';
  NAV.forEach(n=>{
   if(n[0]=='g')pend='<div class="group">'+n[1]+'</div>';
   else if(n[0]=='d')pend='<div class="divider"></div>';
-  else if(!hid.includes(n[0])||n[0]==14){h+=pend;pend='';h+='<button class="nav'+(S.page==n[0]?' active':'')+'" data-act="go" data-v="'+n[0]+'">'+ic(n[2])+n[1]+'</button>'}});
+  else if(!hid.includes(n[0])||n[0]==14){const sub=n[3]||0,kids=NAV.filter(k=>k[3]==n[0]&&!hid.includes(k[0]));
+   if(sub&&!subOpen(sub))return;
+   h+=pend;pend='';h+='<button class="nav'+(sub?' subnav':'')+(S.page==n[0]?' active':'')+'" data-act="go" data-v="'+n[0]+'">'+ic(n[2])+n[1]+(kids.length?'<span class="chev'+(subOpen(n[0])?' open':'')+'" data-act="subtoggle" data-v="'+n[0]+'" aria-label="Развернуть или свернуть">'+ic('arrow')+'</span>':'')+'</button>'}});
  h+='<div class="foot"><div class="profile" data-act="users" style="cursor:pointer"><span class="avatar">'+ic('user')+'</span><div>'+esc(curU().name)+'<small>'+(U.list.length>1?'Сменить пользователя':'Данные на этом устройстве')+'</small></div></div><div class="ver">ver. '+APP_VER+'</div></div>';
  $('#side').innerHTML=h}
 function renderTop(){
@@ -572,7 +575,7 @@ function menuBox(){
  NAV.forEach(n=>{
   if(n[0]=='g'){h+='<div class="mgrp">'+n[1]+'</div>'}
   else if(n[0]=='d'){h+='<div class="mgrp">ПРОЧЕЕ</div>'}
-  else{const lock=n[0]==14;h+='<label class="mrow"><input type="checkbox" data-act="mtoggle" data-v="'+n[0]+'"'+(hid.includes(n[0])&&!lock?'':' checked')+(lock?' disabled':'')+'>'+n[1]+(lock?' <small>(всегда в меню)</small>':'')+'</label>'}});
+  else{const lock=n[0]==14;h+='<label class="mrow"'+(n[3]?' style="margin-left:18px"':'')+'><input type="checkbox" data-act="mtoggle" data-v="'+n[0]+'"'+(hid.includes(n[0])&&!lock?'':' checked')+(lock?' disabled':'')+'>'+n[1]+(lock?' <small>(всегда в меню)</small>':'')+'</label>'}});
  return h+'<div class="rowbtns"><button data-act="menuall">Показать все разделы</button></div></div>'}
 function pgRent(){
  const r=S.rent;const h=head('Аренда','Квартира, платежи арендатора и возврат вложенных средств');
@@ -984,6 +987,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,v=t.dataset.v;const p=P();
  if(t.tagName=='SELECT'||t.tagName=='INPUT'&&t.type!='checkbox')return;
  switch(a){
+ case 'subtoggle':{const k=S.subClosed=S.subClosed||[],i=k.indexOf(+v);if(i>=0)k.splice(i,1);else k.push(+v);save();renderSide();break}
  case 'go':if(M.open)M.close();go(+v);break;
  case 'menu':document.body.classList.toggle('menu');break;
  case 'close':M.close();break;
