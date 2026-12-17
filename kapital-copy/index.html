@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.0.0';
+const APP_VER='3.0.1';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -75,7 +75,7 @@ wallet:'<path d="M4 7a2 2 0 0 1 2-2h11v3"/><path d="M4 7v10a2 2 0 0 0 2 2h13a1 1
 chart:'<path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 3 5-6"/>',
 coin:'<circle cx="12" cy="12" r="8"/><path d="M12 7.5v9M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5"/>',
 flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
-arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
 home:'<path d="m4 11 8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
 brief:'<rect x="4" y="8" width="16" height="11" rx="2"/><path d="M9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
 cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
@@ -210,7 +210,7 @@ function renderSide(){
   else if(!hid.includes(n[0])||n[0]==14){const par=n[3]&&!hid.includes(n[3])?n[3]:0,kids=NAV.filter(k=>k[3]==n[0]&&!hid.includes(k[0]));
    if(par&&!subOpen(par))return;
    h+=pend;pend='';h+='<button class="nav'+(par?' subnav':'')+(S.page==n[0]?' active':'')+'" data-act="'+(kids.length?'navparent':'go')+'" data-v="'+n[0]+'">'+ic(n[2])+n[1]+(kids.length?'<span class="chev'+(subOpen(n[0])?' open':'')+'" data-act="subtoggle" data-v="'+n[0]+'" aria-label="Развернуть или свернуть">'+ic('arrow')+'</span>':'')+'</button>'}});
- h+='<div class="foot"><div class="profile" data-act="users" style="cursor:pointer"><span class="avatar">'+ic('user')+'</span><div>'+esc(curU().name)+'<small>'+(U.list.length>1?'Сменить пользователя':'Данные на этом устройстве')+'</small></div></div><div class="ver">ver. '+APP_VER+'</div></div>';
+ h+='<div class="foot"><button class="nav" data-act="exit">'+ic('logout')+'Выход</button><div class="profile" data-act="users" style="cursor:pointer"><span class="avatar">'+ic('user')+'</span><div>'+esc(curU().name)+'<small>'+(U.list.length>1?'Сменить пользователя':'Данные на этом устройстве')+'</small></div></div><div class="ver">ver. '+APP_VER+'</div></div>';
  $('#side').innerHTML=h}
 function renderTop(){
  $('#top').innerHTML='<div class="crumb"><button class="mobile" data-act="menu" aria-label="Меню">'+ic('menu')+'</button><button class="textbtn portfolio-switch" data-act="accounts" style="color:#167661;font-size:13px;font-weight:600">'+esc(P().name)+' ▾</button><span>/</span><strong>'+TITLES[S.page]+'</strong></div><div class="actions"><button class="accent" data-act="op">'+ic('plus')+'Операция</button></div>'}
@@ -1008,6 +1008,7 @@ document.addEventListener('click',e=>{
  case 'newpf':modal('Новый портфель',fields(fld('Название','name','',{wide:1})+fld('Курс KZT за 1 USD','fx','500',{num:1})+fld('Курс RUB за 1 USD (для учёта в рублях)','rub','',{num:1})+fld('Дата курсов','date',today(),{type:'date'})),f=>{if(!f.name.trim())return 'Укажите название.';const q=blank(f.name.trim());q.fx=num(f.fx)||500;q.rub=f.rub?num(f.rub):'';q.date=f.date;S.pf.push(q);S.pi=S.pf.length-1});break;
  case 'rename':{const q=S.pf[+v];modal('Переименовать портфель',fields(fld('Название','name',q.name,{wide:1})),f=>{if(!f.name.trim())return 'Укажите название.';q.name=f.name.trim()});break}
  case 'users':usersPick();break;
+ case 'exit':{if(M.open)M.close();document.body.classList.remove('menu');if(LK.on)lkLock(false);else if(U.list.length>1)usersPick();else modal('Выход из сессии','<p class="sub">Чтобы «Выход» закрывал приложение до ввода кода, включите код доступа. Данные и пользователь остаются на устройстве — выход из аккаунта не выполняется.</p><div class="rowbtns"><button type="button" class="accent" data-act="lkon">Включить код доступа</button></div>',null);break}
  case 'usel':switchUser(v);break;
  case 'unew':modal('Новый пользователь',fields(fld('Имя','name','',{wide:1})),f=>{const n=f.name.trim();if(!n)return 'Укажите имя.';if(U.list.some(x=>x.name.toLowerCase()==n.toLowerCase()))return 'Такое имя уже есть.';save();switchUser(addUser(n))},{save:'Создать и войти'});break;
  case 'uren':{const u=U.list.find(x=>x.id==v);modal('Переименовать пользователя',fields(fld('Имя','name',u.name,{wide:1})),f=>{const n=f.name.trim();if(!n)return 'Укажите имя.';if(U.list.some(x=>x.id!=u.id&&x.name.toLowerCase()==n.toLowerCase()))return 'Такое имя уже есть.';u.name=n;saveU()});break}
