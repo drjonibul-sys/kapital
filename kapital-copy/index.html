@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.2.1';
+const APP_VER='3.3.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -950,6 +950,13 @@ function getCBR(){
   d.querySelectorAll('Valute').forEach(e=>{if((e.querySelector('CharCode')||{}).textContent=='USD')v=parseFloat(e.querySelector('Value').textContent.replace(',','.'))/(parseFloat(e.querySelector('Nominal').textContent)||1)});
   if(!(v>0))throw new Error('нет USD');return{USD_RUB:v,src:'ЦБ РФ'}})
  .catch(()=>ftxt('https://www.cbr-xml-daily.ru/daily_json.js').then(x=>{const j=JSON.parse(x),u=j.Valute.USD;if(!(u.Value>0))throw new Error('нет USD');return{USD_RUB:u.Value/(u.Nominal||1),src:'ЦБ РФ (зеркало)'}}))}
+function getAlt(){
+ const mk=(d,u,K,R,T,G,C,src)=>{if(!(K>0&&R>0))throw new Error('нет данных');return{KZT_USD:K,KZT_RUB:K/R,USD_RUB:R,X:{TRY:T>0?K/T:0,GEL:G>0?K/G:0,CNY:C>0?K/C:0},date:d,src:src}};
+ return ftxt('https://open.er-api.com/v6/latest/USD').then(x=>{const j=JSON.parse(x),r=j.rates||{};
+   const d=j.time_last_update_utc?new Date(j.time_last_update_utc):new Date();const iso=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+   return mk(iso,1,r.KZT,r.RUB,r.TRY,r.GEL,r.CNY,'резервный источник (open.er-api.com)')})
+ .catch(()=>ftxt('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json').then(x=>{const j=JSON.parse(x),r=j.usd||{};
+   return mk(j.date||today(),1,r.kzt,r.rub,r.try,r.gel,r.cny,'резервный источник (currency-api)')}))}
 /* ---------- Обновление приложения из репозитория ---------- */
 const cmpVer=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let k=0;k<3;k++){if((a[k]||0)!=(b[k]||0))return(a[k]||0)>(b[k]||0)?1:-1}return 0};
 function doUpdate(ver){
@@ -964,19 +971,27 @@ function checkUpdate(manual){
   if(cmpVer(m[1],APP_VER)>0){
    modal('Доступно обновление','<p>Найдена версия <b>'+m[1]+'</b>, у вас установлена <b>'+APP_VER+'</b>. Установить сейчас или позже?</p><p class="hint">Ваши данные сохранятся. Обновление займёт несколько секунд.</p><div class="rowbtns"><button class="accent" type="button" data-act="updnow" data-v="'+m[1]+'">Установить сейчас</button><button type="button" data-act="updlater">Позже</button></div>',null);return}
   if(manual)toast('Установлена актуальная версия '+APP_VER+' (на сервере '+m[1]+').')}).catch(()=>{if(manual)toast('Не удалось проверить обновления (нет интернета). Версия '+APP_VER+'.')})}
+const RR={busy:null};
 function refreshRates(manual){
- if(!manual&&(!S.rates.auto||navigator.onLine===false))return Promise.resolve();
- return Promise.all([getNBK().then(v=>v,e=>null),getCBR().then(v=>v,e=>null)]).then(res=>{
+ if(!manual&&!S.rates.auto)return Promise.resolve();
+ if(RR.busy)return RR.busy;
+ RR.busy=Promise.all([getNBK().then(v=>v,e=>null),getCBR().then(v=>v,e=>null)]).then(res=>{
+  let n=res[0],c=res[1];const R=S.rates;
+  if(!n||!c)return getAlt().then(a=>a,e=>null).then(a=>{if(a){if(!n){n={KZT_USD:a.KZT_USD,KZT_RUB:a.KZT_RUB,date:a.date,X:a.X,alt:a.src}}if(!c)c={USD_RUB:a.USD_RUB,src:a.src}}return[n,c]})
+  return[n,c]}).then(res=>{
   const n=res[0],c=res[1],R=S.rates;
-  if(!n&&!c){R.status='Нет связи с НБ РК и ЦБ РФ — применён последний сохранённый курс от '+fd(R.date);if(manual)toast('Нет связи с источниками курсов. Использован последний сохранённый курс от '+fd(R.date));save();return}
+  if(!n&&!c){R.status='Нет связи с источниками курсов — применён последний сохранённый курс от '+fd(R.date);if(!manual&&!document.querySelector('dialog[open]'))toast('Нет интернета — курсы валют прежние (от '+fd(R.date)+')');if(manual)toast('Нет связи с источниками курсов. Использован последний сохранённый курс от '+fd(R.date));save();return}
   if(n){R.KZT_USD=n.KZT_USD;R.KZT_RUB=n.KZT_RUB;R.date=n.date;if(n.X){const K=S.safe.kzt;['TRY','GEL','CNY'].forEach(c=>{if(n.X[c]>0){K[c]=n.X[c];S.safe.kztAuto=n.date}})}}
   if(c)R.USD_RUB=c.USD_RUB;else if(n)R.USD_RUB=n.KZT_USD/n.KZT_RUB;
-  R.src=(n?'НБ РК':'сохр. НБ РК')+' · '+(c?c.src:n?'ЦБ РФ недоступен, RUB по кросс-курсу НБ РК':'ЦБ РФ');
+  R.src=n&&n.alt&&c&&c.src==n.alt?n.alt:(n?(n.alt?n.alt:'НБ РК'):'сохр. НБ РК')+' · '+(c?c.src:n?'ЦБ РФ недоступен, RUB по кросс-курсу НБ РК':'ЦБ РФ');
   R.at=new Date().toISOString();R.status='Обновлено '+new Date().toLocaleString('ru-RU')+' · '+R.src;
   Object.assign(RATES_TODAY,{date:R.date,KZT_USD:R.KZT_USD,KZT_RUB:R.KZT_RUB});
   S.pf.forEach(p=>{if(n){p.fx=R.KZT_USD;p.date=R.date}if(R.USD_RUB>0)p.rub=R.USD_RUB});
   save();if(!document.querySelector('dialog[open]'))draw();
-  if(manual)toast('Курсы обновлены: 1 $ = '+nf(R.KZT_USD,2)+' ₸'+(c?' · '+nf(R.USD_RUB,2)+' ₽':''))})}
+  if(manual)toast('Курсы обновлены: 1 $ = '+nf(R.KZT_USD,2)+' ₸'+(c?' · '+nf(R.USD_RUB,2)+' ₽':''))}).then(()=>{RR.busy=null},e=>{RR.busy=null});
+ return RR.busy}
+window.addEventListener('online',()=>refreshRates(false));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&(!S.rates.at||Date.now()-Date.parse(S.rates.at)>3*36e5))refreshRates(false)});
 function usersBox(){
  return '<div class="box"><div class="between"><h2>Пользователи</h2><button data-act="unew">'+ic('plus')+'Добавить</button></div>'+
  '<p class="sub">У каждого пользователя свои портфели, операции, долги, курсы и состав меню. Данные хранятся отдельно на этом устройстве.</p>'+
@@ -988,7 +1003,7 @@ function pwaBox(){const web=/^https?:$/.test(location.protocol),std=(window.matc
  '<p class="sub">'+(web?'Чтобы поставить значок на экран «Домой»: в меню браузера выберите «Добавить на экран „Домой“». После первого запуска по сети приложение работает без интернета.':'PWA работает только когда приложение открыто по адресу сайта (https), а не как файл на телефоне.')+' Данные хранятся отдельно для каждого адреса: при переходе с файла на установленную версию сделайте «Скачать копию устройства» и «Восстановить из копии».</p></div>'}
 function ratesBox(){const R=S.rates;
  return '<div class="box"><h2>Курсы валют</h2><div class="pair"><span>1 USD</span><b>'+nf(R.KZT_USD,2)+' ₸ · '+nf(R.USD_RUB||R.KZT_USD/R.KZT_RUB,2)+' ₽</b></div><div class="pair"><span>Дата курса НБ РК</span><b>'+fd(R.date)+'</b></div>'+
- '<p class="sub">Источники: Национальный Банк Казахстана (USD, RUB к тенге) и Центральный банк РФ (USD к рублю). Курсы обновляются при каждом запуске приложения; без интернета применяется последний сохранённый курс. '+(R.status?esc(R.status):'Пока не обновлялись — используется '+esc(R.src))+'.</p>'+
+ '<p class="sub">Источники: Национальный Банк Казахстана (USD, RUB, TRY, GEL, CNY к тенге) и Центральный банк РФ (USD к рублю); при недоступности — резервный источник. Курсы обновляются при каждом запуске приложения; без интернета применяется последний сохранённый курс. '+(R.status?esc(R.status):'Пока не обновлялись — используется '+esc(R.src))+'.</p>'+
  '<div class="rowbtns"><button data-act="refreshrate">Обновить сейчас</button><button data-act="autotoggle">Автообновление: '+(R.auto?'включено':'выключено')+'</button></div>'+
  (R.auto?'<p class="sub">При включённом автообновлении курс оценки во всех портфелях заменяется официальным при запуске. Ручной ввод в «Курсы и сумма пополнения» действует до следующего запуска.</p>':'')+'</div>'}
 function ratesModal(){
