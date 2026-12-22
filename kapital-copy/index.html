@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.4.0';
+const APP_VER='3.5.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -145,7 +145,7 @@ function switchUser(id){const u=U.list.find(x=>x.id==id);if(!u)return;
  U.cur=u.id;KEY=u.key;saveU();
  S=loadState(KEY,true);clearNew();S.page=0;S.pi=0;PFV=false;
  Object.assign(RATES_TODAY,{date:S.rates.date,KZT_USD:S.rates.KZT_USD,KZT_RUB:S.rates.KZT_RUB});
- save();M.open&&M.close();draw();toast('Пользователь: '+u.name);refreshRates(false)}
+ save();M.open&&M.close();draw();toast('Пользователь: '+u.name);refreshRates(false);refreshPrices(false)}
 function addUser(name){const id='u'+Date.now().toString(36);const R=Object.assign({},S.rates);
  U.list.push({id:id,name:name,key:'kapital-copy-u-'+id});saveU();
  try{const T=loadState('kapital-copy-u-'+id,true);T.rates=R;localStorage.setItem('kapital-copy-u-'+id,JSON.stringify(T))}catch(e){}
@@ -663,7 +663,7 @@ function pgSettings(){
  return head('Настройки','Портфели, инструменты и параметры учёта')+'<div class="stack">'+
  '<div class="box"><h2>Обновление приложения</h2><div class="pair"><span>Установленная версия</span><b>'+APP_VER+'</b></div><p class="sub">Установлена актуальная версия.</p><div class="rowbtns"><button data-act="upd">Проверить обновления</button></div></div>'+
  '<div class="box"><div class="between"><h2>Портфели</h2><button data-act="newpf">'+ic('plus')+'Новый портфель</button></div>'+S.pf.map(card).join('')+'</div>'+
- usersBox()+lockBox()+pwaBox()+ratesBox()+menuBox()+
+ usersBox()+lockBox()+pwaBox()+ratesBox()+pricesBox()+menuBox()+
  '<div class="box"><h2>Офлайн и резервная копия</h2><p class="sub">Готово к работе офлайн · Копия на устройстве от '+dt+' · Ожидает настройки сервера</p><div class="rowbtns"><button data-act="dl">Скачать копию устройства</button><button data-act="restore">Восстановить из копии</button></div></div>'+
  '<div class="box"><h2>Исходная версия приложения</h2><p class="sub">Приложение целиком сохраняется одним HTML-файлом («kapital-'+APP_VER+'.html»). Файл открывается без интернета; данные портфелей в него не входят — их переносит снимок ниже.</p><div class="rowbtns"><button class="accent" data-act="dlsrc">Скачать исходную версию</button><button data-act="cpsrc">Скопировать исходный код</button></div></div>'+
  '<div class="box"><h2>Снимок всех данных</h2><p class="sub">Портфели, операции, отчёты, обязательства, аренда и настройки сохраняются в JSON. Восстановление выполняется в открытой версии «Капитала».</p><div class="rowbtns"><button data-act="dl">Сохранить снимок</button><button data-act="restore">Развернуть из снимка</button></div></div>'+
@@ -975,11 +975,11 @@ function insModal(id){
  const p=P();const i=id?p.ins.find(x=>x.id==id):null;const v=i||{name:'',display:'',full:'',isin:'',market:'',assetType:'',cat:0,cur:'USD',qty:0,cost:0,price:0,yield:'',pay:'',fee:'',maturity:'',risk:'',date:today(),url:''};
  const body=fields(fld('Тикер или название','name',v.name,{wide:1})+fld('Название для отображения','display',v.display)+fld('Полное название','full',v.full)+fld('ISIN','isin',v.isin)+fld('Рынок','market',v.market)+fld('Тип по отчёту','assetType',v.assetType)+
   fld('Класс для распределения','cat',v.cat==1?'Облигации':'Акции, фонды и прочие бумаги',{opts:['Акции, фонды и прочие бумаги','Облигации']})+fld('Валюта','cur',v.cur,{opts:['USD','KZT','RUB']})+fld('Количество','qty',nf(v.qty,4),{num:1})+fld('Средняя цена покупки','cost',nf(v.cost,4),{num:1})+fld('Текущая цена','price',nf(v.price,4),{num:1})+
-  fld('Доходность и метод расчёта','yield',v.yield)+fld('Периодичность выплат','pay',v.pay)+fld('Комиссии','fee',v.fee)+fld('Погашение','maturity',v.maturity,{type:'date'})+fld('Ключевые риски','risk',v.risk,{wide:1})+fld('Дата данных','date',v.date,{type:'date'})+fld('Официальный источник','url',v.url,{type:'url',wide:1}))+
+  fld('Доходность и метод расчёта','yield',v.yield)+fld('Периодичность выплат','pay',v.pay)+fld('Комиссии','fee',v.fee)+fld('Погашение','maturity',v.maturity,{type:'date'})+fld('Ключевые риски','risk',v.risk,{wide:1})+fld('Дата данных','date',v.date,{type:'date'})+fld('Тикер для автообновления цены (Yahoo Finance)','sym',v.sym||'',{ph:'Например: AAPL'})+fld('Официальный источник','url',v.url,{type:'url',wide:1}))+
   '<p class="hint">Позиция задаёт остаток по выписке. Для покупки за свободные средства используйте «Операция».</p>'+(i?'<div class="rowbtns"><button type="button" data-act="delins" data-v="'+i.id+'">Удалить позицию</button></div>':'');
  modal(i?'Изменить позицию':'Добавить позицию',body,f=>{
   if(!f.name.trim())return 'Укажите тикер или название.';
-  const o={name:f.name.trim(),display:f.display||f.name.trim(),full:f.full,isin:f.isin,market:f.market,assetType:f.assetType,cat:f.cat=='Облигации'?1:0,cur:f.cur,qty:num(f.qty),cost:num(f.cost),price:num(f.price),yield:f.yield,pay:f.pay,fee:f.fee,maturity:f.maturity,risk:f.risk,date:f.date,url:f.url};
+  const o={name:f.name.trim(),display:f.display||f.name.trim(),full:f.full,isin:f.isin,market:f.market,assetType:f.assetType,cat:f.cat=='Облигации'?1:0,cur:f.cur,qty:num(f.qty),cost:num(f.cost),price:num(f.price),yield:f.yield,pay:f.pay,fee:f.fee,maturity:f.maturity,risk:f.risk,date:f.date,url:f.url,sym:(f.sym||'').trim()};
   if(i)Object.assign(i,o);else p.ins.push(Object.assign({id:uid()},o))})}
 /* ---------- автообновление курсов ---------- */
 function ftxt(url,enc){const ac=new AbortController();const t=setTimeout(()=>ac.abort(),9000);
@@ -1004,6 +1004,42 @@ function getAlt(){
    return mk(iso,1,r.KZT,r.RUB,r.TRY,r.GEL,r.CNY,'резервный источник (open.er-api.com)')})
  .catch(()=>ftxt('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json').then(x=>{const j=JSON.parse(x),r=j.usd||{};
    return mk(j.date||today(),1,r.kzt,r.rub,r.try,r.gel,r.cny,'резервный источник (currency-api)')}))}
+/* ---------- автообновление цен бумаг ---------- */
+const PXR={busy:null};
+function pxSym(i){
+ if(i.sym&&String(i.sym).trim())return String(i.sym).trim().toUpperCase();
+ if(i.cat==1||i.cur!='USD')return '';
+ const n=String(i.name||'').trim().toUpperCase();
+ const m=/^([A-Z][A-Z0-9\-]{0,9})\.US$/.exec(n);if(m)return m[1];
+ return /^[A-Z]{1,5}$/.test(n)?n:''}
+function pxGet(sym){
+ const q=h=>ftxt('https://'+h+'/v8/finance/chart/'+encodeURIComponent(sym)+'?range=5d&interval=1d').then(x=>{const m=((JSON.parse(x).chart||{}).result||[])[0];
+  if(!m||!m.meta||!(m.meta.regularMarketPrice>0))throw new Error('нет цены');
+  const t=m.meta.regularMarketTime?new Date(m.meta.regularMarketTime*1000):new Date();
+  return{price:m.meta.regularMarketPrice,cur:String(m.meta.currency||'').toUpperCase(),date:t.getFullYear()+'-'+p2(t.getMonth()+1)+'-'+p2(t.getDate())}});
+ return q('query1.finance.yahoo.com').catch(()=>q('query2.finance.yahoo.com'))}
+function refreshPrices(manual){
+ S.px=S.px||{};
+ if(!manual&&S.px.auto===false)return Promise.resolve();
+ if(PXR.busy)return PXR.busy;
+ const map={};
+ S.pf.forEach(p=>p.ins.forEach(i=>{const y=pxSym(i);if(!y)return;(map[y]=map[y]||[]).push({i:i,p:p})}));
+ const syms=Object.keys(map).sort((a,b)=>{const h=k=>map[k].some(o=>o.i.qty>0)?0:1;return h(a)-h(b)}).slice(0,60);
+ if(!syms.length){S.px.status='Нет бумаг для автообновления цен (поддерживаются акции и фонды в USD; для других укажите тикер источника в карточке позиции).';save();return Promise.resolve()}
+ let ok=0,fail=0,chg=0;
+ const one=y=>pxGet(y).then(r=>{map[y].forEach(o=>{const i=o.i;
+    if(r.cur&&r.cur!=i.cur){return}
+    if(i.date&&r.date<i.date&&i.price)return;
+    if(Math.abs(num(i.price)-r.price)>1e-9)chg++;i.price=r.price;i.date=r.date});ok++},e=>{fail++});
+ PXR.busy=new Promise(res=>{let k=0;const w=()=>{const b=syms.slice(k,k+6);k+=6;if(!b.length)return res();Promise.all(b.map(one)).then(w)};w()}).then(()=>{
+  const R=S.px;
+  if(!ok){R.status='Нет связи с источником цен — применены последние сохранённые цены'+(R.at?' от '+new Date(R.at).toLocaleDateString('ru-RU'):'')+'.';if(!manual&&!document.querySelector('dialog[open]'))toast('Нет интернета — цены бумаг прежние');if(manual)toast('Нет связи с источником цен. Использованы последние сохранённые цены.')}
+  else{R.at=new Date().toISOString();R.status='Обновлено '+new Date().toLocaleString('ru-RU')+' · Yahoo Finance · бумаг: '+ok+(fail?', не получено: '+fail:'')+'.';if(manual)toast('Цены обновлены: '+ok+(fail?' (не получено '+fail+')':''))}
+  save();if(!document.querySelector('dialog[open]'))draw()}).then(()=>{PXR.busy=null},()=>{PXR.busy=null});
+ return PXR.busy}
+function pricesBox(){const R=S.px||{},on=R.auto!==false;
+ return '<div class="box"><h2>Цены бумаг</h2><p class="sub">Цены акций и фондов в USD (тикеры США) обновляются из открытого источника Yahoo Finance при каждом запуске приложения. Без интернета остаются последние сохранённые цены. Для бумаг на других биржах укажите «Тикер для автообновления цены» в карточке позиции; облигации и бумаги без тикера обновляются вручную или из отчёта брокера. '+(R.status?esc(R.status):'Пока не обновлялись.')+'</p>'+
+ '<div class="rowbtns"><button data-act="refreshpx">Обновить цены сейчас</button><button data-act="pxtoggle">Автообновление цен: '+(on?'включено':'выключено')+'</button></div></div>'}
 /* ---------- Обновление приложения из репозитория ---------- */
 const cmpVer=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let k=0;k<3;k++){if((a[k]||0)!=(b[k]||0))return(a[k]||0)>(b[k]||0)?1:-1}return 0};
 function doUpdate(ver){
@@ -1037,8 +1073,8 @@ function refreshRates(manual){
   save();if(!document.querySelector('dialog[open]'))draw();
   if(manual)toast('Курсы обновлены: 1 $ = '+nf(R.KZT_USD,2)+' ₸'+(c?' · '+nf(R.USD_RUB,2)+' ₽':''))}).then(()=>{RR.busy=null},e=>{RR.busy=null});
  return RR.busy}
-window.addEventListener('online',()=>refreshRates(false));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&(!S.rates.at||Date.now()-Date.parse(S.rates.at)>3*36e5))refreshRates(false)});
+window.addEventListener('online',()=>{refreshRates(false);refreshPrices(false)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&(!S.rates.at||Date.now()-Date.parse(S.rates.at)>3*36e5))refreshRates(false);if(document.visibilityState=='visible'&&(!(S.px||{}).at||Date.now()-Date.parse(S.px.at)>3*36e5))refreshPrices(false)});
 function usersBox(){
  return '<div class="box"><div class="between"><h2>Пользователи</h2><button data-act="unew">'+ic('plus')+'Добавить</button></div>'+
  '<p class="sub">У каждого пользователя свои портфели, операции, долги, курсы и состав меню. Данные хранятся отдельно на этом устройстве.</p>'+
@@ -1185,6 +1221,8 @@ document.addEventListener('click',e=>{
  case 'dl':jsonModal('Снимок всех данных',JSON.stringify(S,null,2),'Скачивание файлов в этом окне недоступно — скопируйте JSON и сохраните его в файл.');break;
  case 'restore':modal('Восстановить из копии','<p class="sub">Вставьте JSON снимка или выберите файл. Текущие данные будут заменены.</p><input type="file" id="rf" accept=".json" class="sectiongap"><textarea class="json sectiongap" id="rt" name="json" placeholder="{ ... }"></textarea>',f=>{let o;try{o=JSON.parse(f.json)}catch(x){return 'Не удалось разобрать JSON.'}if(!o||!Array.isArray(o.pf)||!o.pf.length)return 'Это не снимок «Капитала».';S=Object.assign(base(),o);S.pi=0;toast('Данные восстановлены')},{save:'Восстановить'});$('#rf').addEventListener('change',async ev=>{const fl=ev.target.files[0];if(fl)$('#rt').value=await fl.text()});break;
  case 'broker':brokerModal(+v);break;
+ case 'refreshpx':refreshPrices(true);break;
+ case 'pxtoggle':S.px=S.px||{};S.px.auto=S.px.auto===false;save();draw();if(S.px.auto)refreshPrices(true);break;
  case 'opview':S.opView=v;save();draw();break;
  case 'opgrp':OPO[v]=!OPO[v];draw();break;
  case 'report':jsonModal('Отчёты и экспорт · '+S.pf[+v].name,csvOps(S.pf[+v]),'Операции портфеля в CSV (разделитель «;»).');break;
@@ -1255,6 +1293,7 @@ draw();
 const startUI=()=>{if(U.list.length>1)usersPick();setTimeout(()=>checkUpdate(false),2500)};
 if(LK.on){LKQ.push(startUI);lkLock(true)}else startUI();
 refreshRates(false);
+refreshPrices(false);
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 })();
 </script>
