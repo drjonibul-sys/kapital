@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.6.0';
+const APP_VER='3.6.1';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -514,13 +514,15 @@ function opsGrouped(p){
  return h}
 function pgPortfolioOne(){
  const p=P(),dc=dcur(p);
- const rows=p.ins.filter(i=>i.qty>0||true).map(i=>tr([esc(i.display||i.name)+NEW(i),nf(i.qty,4),money(i.price,i.cur),show(p,toU(p,i.qty*i.price,i.cur))+' <button class="textbtn" data-act="editins" data-v="'+i.id+'">Изменить</button>']));
+ const insRow=i=>tr([esc(i.display||i.name)+NEW(i),nf(i.qty,4),money(i.price,i.cur),show(p,toU(p,i.qty*i.price,i.cur))+' <button class="textbtn" data-act="editins" data-v="'+i.id+'">Изменить</button>']);
+ const isOpen=i=>num(i.qty)>1e-9,rows=p.ins.filter(isOpen).map(insRow),crows=p.ins.filter(i=>!isOpen(i)).map(insRow),cop=!!OPO.__closed;
  const ops=opSorted(p.ops).map(opRow),gv=S.opView!='date';
  const cashBox='<div class="cashrow">'+['USD','KZT','RUB'].map(c=>'<div class="box"><small>Свободные средства '+c+'</small><div class="balance-value">'+money(p.cash[c]||0,c)+'</div></div>').join('')+'</div>';
  return head('Портфель','Позиции, денежные остатки и целевые доли',pills(p))+cashBox+
  '<div class="stack"><div class="box"><div class="between"><h2>Фактическая и целевая структура</h2><button data-act="alloc">Изменить цель</button></div>'+structTable(p)+'</div>'+
  dbCharts(p)+
- '<div class="box"><div class="between"><h2>Мои позиции</h2><button data-act="addins">'+ic('plus')+'Позиция</button></div>'+(rows.length?table(['Инструмент','Количество','Цена','Стоимость'],rows):'<div class="empty">Позиций пока нет.</div>')+'</div>'+
+ '<div class="box"><div class="between"><h2>Мои позиции</h2><button data-act="addins">'+ic('plus')+'Позиция</button></div>'+(rows.length?table(['Инструмент','Количество','Цена','Стоимость'],rows):'<div class="empty">'+(crows.length?'Открытых позиций нет.':'Позиций пока нет.')+'</div>')+
+  (crows.length?'<div class="between clk" data-act="opgrp" data-v="__closed" style="cursor:pointer;margin-top:14px"><h3 style="margin:0">'+(cop?'−':'+')+' Закрытые позиции <small style="font-weight:400">('+crows.length+')</small></h3></div>'+(cop?table(['Инструмент','Количество','Цена','Стоимость'],crows):''):'')+'</div>'+
  '<div class="box"><div class="between"><h2>Операции</h2><span class="rowbtns"><button data-act="opview" data-v="grp"'+(gv?' class="accent"':'')+'>По эмитентам</button><button data-act="opview" data-v="date"'+(gv?'':' class="accent"')+'>По дате</button></span></div>'+(ops.length?(gv?opsGrouped(p):table(['Дата','Инструмент','Операция','Сумма','Статус'],ops)):'<div class="empty">Операций пока нет.</div>')+'</div></div>'}
 
 function insCard(i){
