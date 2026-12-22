@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.3.0';
+const APP_VER='3.3.1';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -708,7 +708,12 @@ function normKapital(j){
  return{ops,defs,skip}}
 function mkIns(d){return{id:uid(),name:d.name,display:d.display||d.name,full:d.full||'',isin:d.isin||'',market:'',assetType:d.assetType||'',cat:d.cat||0,cur:d.cur,qty:0,cost:0,price:d.price||0,yield:'',pay:'',fee:'',maturity:d.maturity||'',risk:'',date:d.date||today(),url:'',nw:SESSION}}
 const nk=n=>String(n||'').toUpperCase().replace(/\.(US|KZ|RU|GB)$/,'');
-function findIns(p,name,isin){return p.ins.find(i=>i.name==name)||p.ins.find(i=>nk(i.name)==nk(name)&&nk(name))||(isin&&isin!='-'?p.ins.find(i=>i.isin&&i.isin==isin):null)}
+const sfx=n=>{const m=/\.(US|KZ|RU|GB)$/.exec(String(n||'').toUpperCase());return m?m[1]:''};
+function findIns(p,name,isin,cur){
+ const okIsin=isin&&isin!='-';
+ return p.ins.find(i=>i.name==name&&(!cur||!i.cur||i.cur==cur))||(okIsin?p.ins.find(i=>i.isin&&i.isin==isin):null)
+  ||p.ins.find(i=>nk(name)&&nk(i.name)==nk(name)&&!(sfx(i.name)&&sfx(name)&&sfx(i.name)!=sfx(name))&&!(okIsin&&i.isin&&i.isin!=isin)&&(!cur||!i.cur||i.cur==cur))
+  ||p.ins.find(i=>i.name==name&&!(okIsin&&i.isin&&i.isin!=isin))}
 function hsh(str){let h=0;for(let k=0;k<str.length;k++)h=(h*31+str.charCodeAt(k))|0;return Math.abs(h).toString(36)}
 const FFCUR=c=>{c=String(c||'').toUpperCase();return c=='RUR'?'RUB':c};
 function isFreedom(j){return !!(j&&typeof j=='object'&&j.companyDetails!==undefined&&j.account_at_end&&j.trades&&j.cash_in_outs!==undefined)}
@@ -829,7 +834,7 @@ function importOps(p,ops,defs,skip,snap,info){
  let add=0,dup=0,ni=0,upd=0;info=info||[];const keys=new Set(p.ops.map(opKey));
  const fresh=p.ops.length==0&&Object.keys(p.cash).every(c=>!p.cash[c]);
  const lines=[];
- defs.forEach(d=>{if(d.name&&SYM[d.cur]&&!findIns(p,d.name,d.isin)){p.ins.push(mkIns(d));ni++}});
+ defs.forEach(d=>{if(d.name&&SYM[d.cur]&&!findIns(p,d.name,d.isin,d.cur)){p.ins.push(mkIns(d));ni++}});
  ops.sort((a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1);
  const todo=[];
  ops.forEach(o=>{
@@ -842,7 +847,7 @@ function importOps(p,ops,defs,skip,snap,info){
  todo.forEach(o=>{
   const needIns=!['Пополнение','Вывод','Комиссия','Конвертация'].includes(o.type);
   let ins=null;
-  if(needIns){ins=findIns(p,o.name,o.isin);if(!ins){ins=mkIns({name:o.name,cur:o.cur,cat:o.asset=='bond'?1:0,price:o.unit||o.price||0,date:o.date,isin:o.isin});p.ins.push(ins);ni++}else o.name=ins.name}
+  if(needIns){ins=findIns(p,o.name,o.isin,o.cur);if(!ins){ins=mkIns({name:o.name,cur:o.cur,cat:o.asset=='bond'?1:0,price:o.unit||o.price||0,date:o.date,isin:o.isin});p.ins.push(ins);ni++}else o.name=ins.name}
   const n=Object.assign({},o,{id:uid(),status:'Учтено',nw:SESSION});delete n.asset;delete n.unit;delete n.isin;
   p.ops.push(n);effect(p,n,1);add++;if(ins&&!ins.price&&TRADE.includes(o.type))ins.price=o.unit||o.price;
   if(!minD||o.date<minD)minD=o.date});
@@ -850,7 +855,7 @@ function importOps(p,ops,defs,skip,snap,info){
  if(snap){
   const diff=[],miss=[];const seenN=new Set();let pr=0,np=0;
   snap.pos.forEach(s=>{
-   let i=findIns(p,s.ticker,s.isin);
+   let i=findIns(p,s.ticker,s.isin,s.cur);
    if(!i){i=mkIns({name:s.ticker,display:s.name,full:s.name2,isin:s.isin,cat:s.bond?1:0,cur:s.cur,price:s.price,date:snap.date});i.qty=s.q;i.cost=s.cost;p.ins.push(i);np++}
    else if(i.nw===SESSION){if(Math.abs(i.qty-s.q)>1e-9)i.qty=s.q;if(!i.cost)i.cost=s.cost;if(snap.date>=i.date||!i.price){i.price=s.price;i.date=snap.date}}
    else{if(Math.abs(i.qty-s.q)>1e-6)diff.push(i.name+': в приложении '+nf(i.qty,4)+', в отчёте '+nf(s.q,4));if(snap.date&&snap.date>i.date&&s.price){i.price=s.price;i.date=snap.date;pr++}}
@@ -862,7 +867,7 @@ function importOps(p,ops,defs,skip,snap,info){
   if(miss.length)lines.push('Есть в приложении, нет в отчёте: '+miss.slice(0,8).join(', ')+(miss.length>8?'…':'')+'.');
   if(!fresh){const cd=[];['USD','KZT','RUB'].forEach(c=>{const a=p.cash[c]||0,b=snap.cash[c]||0;if(Math.abs(a-b)>0.01)cd.push(c+': в приложении '+nf(a,2)+', в отчёте '+nf(b,2))});if(cd.length)lines.push('Остатки денег отличаются от отчёта — '+cd.join('; ')+'.')}
   ni+=np}
- p.ins.forEach(i=>{if(i.qty<-1e-9&&!(snap&&snap.pos.some(s=>findIns(p,s.ticker,s.isin)===i)))lines.push('Внимание: отрицательный остаток '+i.name+' (в отчёте нет части покупок).')});
+ p.ins.forEach(i=>{if(i.qty<-1e-9&&!(snap&&snap.pos.some(s=>findIns(p,s.ticker,s.isin,s.cur)===i)))lines.push('Внимание: отрицательный остаток '+i.name+' (в отчёте нет части покупок).')});
  const sk=Object.keys(skip).map(x=>x+': '+skip[x]).join('; ');
  return 'Добавлено операций: '+add+' · новых позиций: '+ni+' · дублей пропущено: '+dup+(sk?' · не загружено ('+sk+')':'')+'.'+(lines.length?'\n'+lines.join('\n'):'')+(info.length?'\n'+info.join('\n'):'')}
 
