@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.3.1';
+const APP_VER='3.4.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -470,16 +470,58 @@ function pgPortfolioList(){
 function pgPortfolio(){
  if(!PFV)return pgPortfolioList();
  return '<p style="margin:0 0 10px"><button class="textbtn" data-act="pfall">← Все портфели</button></p>'+pgPortfolioOne()}
+const OPO={};
+const opRow=o=>tr([o.date,esc(o.name)+NEW(o),o.type,money(o.amt,o.cur),o.status],'class="clk" data-act="editop" data-v="'+o.id+'" title="Нажмите, чтобы изменить операцию"');
+const opSorted=a=>a.slice().sort((x,y)=>(y.date+(y.time||''))>(x.date+(x.time||''))?1:-1);
+function opGroups(p){
+ const byRef={};p.ops.forEach(o=>{if(o.ref)byRef[o.ref]=o});
+ const G={},rest=[];
+ p.ops.forEach(o=>{let nm=null;
+  if(['Покупка','Продажа','Погашение','Дивиденд','Купон'].includes(o.type))nm=o.name;
+  else if(o.type=='Комиссия'){const r=o.ref&&/^(.*):fee$/.exec(o.ref);
+   if(r&&byRef[r[1]])nm=byRef[r[1]].name;else{const m=/·\s*(.+)$/.exec(o.name||'');if(m&&p.ins.some(i=>i.name==m[1].trim()))nm=m[1].trim()}}
+  if(!nm){rest.push(o);return}
+  const k=nm+'|'+o.cur;(G[k]=G[k]||{key:k,name:nm,cur:o.cur,ops:[]}).ops.push(o)});
+ const L=Object.values(G);
+ L.forEach(g=>{const t={bq:0,ba:0,sq:0,sa:0,pay:0,fee:0};
+  g.ops.forEach(o=>{const a=num(o.amt),q=num(o.qty);
+   if(o.type=='Покупка'){t.bq+=q;t.ba+=a;t.fee+=num(o.fee)}
+   else if(o.type=='Продажа'||o.type=='Погашение'){t.sq+=q;t.sa+=a;t.fee+=num(o.fee)}
+   else if(o.type=='Дивиденд'||o.type=='Купон')t.pay+=a;
+   else if(o.type=='Комиссия')t.fee+=a});
+  const i=p.ins.find(x=>x.name==g.name&&(!x.cur||x.cur==g.cur));
+  t.mv=i&&i.qty>1e-9?i.qty*num(i.price):0;t.hold=i?i.qty:0;
+  t.res=t.sa+t.pay-t.ba-t.fee+t.mv;g.t=t;
+  g.last=g.ops.reduce((m,o)=>(o.date+(o.time||''))>m?(o.date+(o.time||'')):m,'')});
+ L.sort((a,b)=>a.last<b.last?1:-1);
+ return{list:L,rest:rest}}
+function opsGrouped(p){
+ const g=opGroups(p),cols=['Дата','Инструмент','Операция','Сумма','Статус'];
+ const line=(l,v)=>'<div class="pair"><span>'+l+'</span><b>'+v+'</b></div>';
+ let h=g.list.map(x=>{const t=x.t,c=x.cur,open=!!OPO[x.key];
+  const res=t.res,cls=res>=0?'pos':'capital-down';
+  return '<div class="box" style="margin-top:10px;padding:12px">'+
+   '<div class="between clk" data-act="opgrp" data-v="'+esc(x.key)+'" style="cursor:pointer"><h3 style="margin:0">'+(open?'−':'+')+' '+esc(x.name)+' · '+esc(c)+' <small style="font-weight:400">('+x.ops.length+' оп.)</small></h3><b class="'+cls+'">'+(res>=0?'+':'−')+money(Math.abs(res),c)+'</b></div>'+
+   (t.ba||t.bq?line('Покупка · '+nf(t.bq,4)+' шт.',money(t.ba,c)):'')+
+   (t.sa||t.sq?line('Продажа / погашение · '+nf(t.sq,4)+' шт.',money(t.sa,c)):'')+
+   (t.pay?line('Дивиденды и купоны',money(t.pay,c)):'')+
+   (t.fee?line('Комиссии и налоги',money(t.fee,c)):'')+
+   (t.mv?line('Текущая стоимость · '+nf(t.hold,4)+' шт.',money(t.mv,c)):'')+
+   line('Результат'+(t.mv?' (с учётом текущей стоимости)':''),'<span class="'+cls+'">'+(res>=0?'+':'−')+money(Math.abs(res),c)+'</span>')+
+   (open?table(cols,opSorted(x.ops).map(opRow)):'')+'</div>'}).join('');
+ if(g.rest.length){const k='__rest',open=!!OPO[k];
+  h+='<div class="box" style="margin-top:10px;padding:12px"><div class="between clk" data-act="opgrp" data-v="'+k+'" style="cursor:pointer"><h3 style="margin:0">'+(open?'−':'+')+' Пополнения, выводы, конвертации и прочее <small style="font-weight:400">('+g.rest.length+' оп.)</small></h3></div>'+(open?table(cols,opSorted(g.rest).map(opRow)):'')+'</div>'}
+ return h}
 function pgPortfolioOne(){
  const p=P(),dc=dcur(p);
  const rows=p.ins.filter(i=>i.qty>0||true).map(i=>tr([esc(i.display||i.name)+NEW(i),nf(i.qty,4),money(i.price,i.cur),show(p,toU(p,i.qty*i.price,i.cur))+' <button class="textbtn" data-act="editins" data-v="'+i.id+'">Изменить</button>']));
- const ops=p.ops.slice().sort((a,b)=>(b.date+(b.time||''))>(a.date+(a.time||''))?1:-1).map(o=>tr([o.date,esc(o.name)+NEW(o),o.type,money(o.amt,o.cur),o.status],'class="clk" data-act="editop" data-v="'+o.id+'" title="Нажмите, чтобы изменить операцию"'));
+ const ops=opSorted(p.ops).map(opRow),gv=S.opView!='date';
  const cashBox='<div class="cashrow">'+['USD','KZT','RUB'].map(c=>'<div class="box"><small>Свободные средства '+c+'</small><div class="balance-value">'+money(p.cash[c]||0,c)+'</div></div>').join('')+'</div>';
  return head('Портфель','Позиции, денежные остатки и целевые доли',pills(p))+cashBox+
  '<div class="stack"><div class="box"><div class="between"><h2>Фактическая и целевая структура</h2><button data-act="alloc">Изменить цель</button></div>'+structTable(p)+'</div>'+
  dbCharts(p)+
  '<div class="box"><div class="between"><h2>Мои позиции</h2><button data-act="addins">'+ic('plus')+'Позиция</button></div>'+(rows.length?table(['Инструмент','Количество','Цена','Стоимость'],rows):'<div class="empty">Позиций пока нет.</div>')+'</div>'+
- '<div class="box"><div class="between"><h2>Операции</h2></div>'+(ops.length?table(['Дата','Инструмент','Операция','Сумма','Статус'],ops):'<div class="empty">Операций пока нет.</div>')+'</div></div>'}
+ '<div class="box"><div class="between"><h2>Операции</h2><span class="rowbtns"><button data-act="opview" data-v="grp"'+(gv?' class="accent"':'')+'>По эмитентам</button><button data-act="opview" data-v="date"'+(gv?'':' class="accent"')+'>По дате</button></span></div>'+(ops.length?(gv?opsGrouped(p):table(['Дата','Инструмент','Операция','Сумма','Статус'],ops)):'<div class="empty">Операций пока нет.</div>')+'</div></div>'}
 
 function insCard(i){
  const r=(a,b)=>'<div class="pair"><span>'+a+'</span><b>'+b+'</b></div>';
@@ -1143,6 +1185,8 @@ document.addEventListener('click',e=>{
  case 'dl':jsonModal('Снимок всех данных',JSON.stringify(S,null,2),'Скачивание файлов в этом окне недоступно — скопируйте JSON и сохраните его в файл.');break;
  case 'restore':modal('Восстановить из копии','<p class="sub">Вставьте JSON снимка или выберите файл. Текущие данные будут заменены.</p><input type="file" id="rf" accept=".json" class="sectiongap"><textarea class="json sectiongap" id="rt" name="json" placeholder="{ ... }"></textarea>',f=>{let o;try{o=JSON.parse(f.json)}catch(x){return 'Не удалось разобрать JSON.'}if(!o||!Array.isArray(o.pf)||!o.pf.length)return 'Это не снимок «Капитала».';S=Object.assign(base(),o);S.pi=0;toast('Данные восстановлены')},{save:'Восстановить'});$('#rf').addEventListener('change',async ev=>{const fl=ev.target.files[0];if(fl)$('#rt').value=await fl.text()});break;
  case 'broker':brokerModal(+v);break;
+ case 'opview':S.opView=v;save();draw();break;
+ case 'opgrp':OPO[v]=!OPO[v];draw();break;
  case 'report':jsonModal('Отчёты и экспорт · '+S.pf[+v].name,csvOps(S.pf[+v]),'Операции портфеля в CSV (разделитель «;»).');break;
  case 'copyjt':{const x=$('#jt');x.select();try{navigator.clipboard.writeText(x.value).then(()=>toast('Скопировано'),()=>toast('Выделено — нажмите Ctrl+C'))}catch(er){toast('Выделено — нажмите Ctrl+C')}break}
  }
