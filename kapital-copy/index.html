@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.6.1';
+const APP_VER='3.7.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -512,6 +512,54 @@ function opsGrouped(p){
  if(g.rest.length){const k='__rest',open=!!OPO[k];
   h+='<div class="box" style="margin-top:10px;padding:12px"><div class="between clk" data-act="opgrp" data-v="'+k+'" style="cursor:pointer"><h3 style="margin:0">'+(open?'−':'+')+' Пополнения, выводы, конвертации и прочее <small style="font-weight:400">('+g.rest.length+' оп.)</small></h3></div>'+(open?table(cols,opSorted(g.rest).map(opRow)):'')+'</div>'}
  return h}
+function pfDyn(p){
+ const ops=p.ops.slice().sort((a,b)=>(a.date+(a.time||''))<(b.date+(b.time||''))?-1:1);
+ const cash={},qty={},last={};let inv=0;const raw=[];
+ const val=()=>{let v=0;for(const c in cash)v+=toU(p,Math.max(cash[c],0),c);for(const n in qty)if(qty[n]>1e-9&&last[n])v+=toU(p,qty[n]*last[n].p,last[n].c);return v};
+ const add=(c,a)=>{cash[c]=(cash[c]||0)+a};
+ ops.forEach((o,k)=>{const c=o.cur,a=num(o.amt),f=num(o.fee),q=num(o.qty);
+  switch(o.type){
+  case 'Пополнение':add(c,a);inv+=toU(p,a,c);break;
+  case 'Вывод':add(c,-a);inv-=toU(p,a,c);break;
+  case 'Дивиденд':case 'Купон':add(c,a);break;
+  case 'Комиссия':add(c,-a);break;
+  case 'Покупка':add(c,-(a+f));qty[o.name]=(qty[o.name]||0)+q;if(q>0)last[o.name]={p:a/q,c:c};break;
+  case 'Продажа':add(c,a-f);qty[o.name]=(qty[o.name]||0)-q;if(q>0)last[o.name]={p:a/q,c:c};break;
+  case 'Погашение':add(c,a);qty[o.name]=(qty[o.name]||0)-q;break;
+  case 'Конвертация':add(o.fromCur,-num(o.fromAmt));add(c,a);break}
+  const nx=ops[k+1];if(!nx||nx.date!=o.date)raw.push({d:o.date,inv:inv,val:val()})});
+ const f0=raw.findIndex(q=>q.inv>0.005);let pts=f0>0?raw.slice(f0):raw,cut=f0>0;
+ if(pts.length>56){const r=[];for(let i=0;i<56;i++)r.push(pts[Math.round(i*(pts.length-1)/55)]);pts=r}
+ const c=calc(p),t=today();
+ if(pts.length&&pts[pts.length-1].d>=t)pts=pts.slice(0,-1);
+ pts=pts.concat([{d:t,inv:c.inv,val:c.act}]);
+ return{pts:pts,c:c,cut:cut}}
+function dynBox(p){
+ const D=pfDyn(p),pts=D.pts,c=D.c,dc=dcur(p);
+ if(!p.ops.length||pts.length<2)return '<div class="box"><h2>Динамика портфеля</h2><div class="empty">Недостаточно данных: внесите операции или загрузите отчёт брокера.</div></div>';
+ const sg=v=>v>0.004?'+':v<-0.004?'−':'',cl=v=>v>0.004?'pos':v<-0.004?'capital-down':'';
+ const conv=v=>fromU(p,v,dc),cmp=v=>{const x=Math.abs(v);return x>=1e6?nf(v/1e6,1)+' млн':x>=1e4?nf(v/1e3,0)+' тыс.':nf(v,0)};
+ const all=[];pts.forEach(q=>{all.push(conv(q.inv),conv(q.val))});
+ let lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);if(hi-lo<1e-9){hi+=1;lo-=1}const pad=(hi-lo)*.08,z=lo>=0;lo-=pad;hi+=pad;if(z&&lo<0)lo=0;
+ const X0=58,X1=545,Y0=14,Y1=150,n=pts.length;
+ const px=i=>X0+(X1-X0)*(n>1?i/(n-1):0),py=v=>Y1-(v-lo)/(hi-lo)*(Y1-Y0);
+ const ticks=[0,1,2,3].map(i=>{const v=hi-(hi-lo)*i/3,y=Y0+(Y1-Y0)*i/3;return '<path d="M'+X0+' '+y+'H'+X1+'" stroke="#e3eaea"/><text x="0" y="'+(y+3)+'" font-size="8.5" fill="#7a8f92">'+cmp(v)+' '+SYM[dc]+'</text>'}).join('');
+ const line=k=>pts.map((q,i)=>px(i)+','+py(conv(q[k]))).join(' ');
+ const fmt=d=>d.slice(8)+'.'+d.slice(5,7)+'.'+d.slice(2,4);
+ const xl=[0,Math.floor((n-1)/2),n-1].map((i,j)=>'<text x="'+(j==0?X0:j==1?px(i)-18:X1-34)+'" y="168" font-size="8.5" fill="#7a8f92">'+fmt(pts[i].d)+'</text>').join('');
+ const area=X0+','+Y1+' '+line('val')+' '+X1+','+Y1;
+ const svg1='<svg class="chart" viewBox="0 0 555 176" role="img" aria-label="Динамика вложенных средств и стоимости портфеля"><defs><linearGradient id="gdy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23846b" stop-opacity=".22"/><stop offset="1" stop-color="#23846b" stop-opacity="0"/></linearGradient></defs>'+ticks+'<polygon points="'+area+'" fill="url(#gdy)"/><polyline points="'+line('inv')+'" fill="none" stroke="#a99ad4" stroke-width="1.8" stroke-dasharray="4 3" stroke-linejoin="round"/><polyline points="'+line('val')+'" fill="none" stroke="#1f7d66" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="'+px(n-1)+'" cy="'+py(conv(pts[n-1].val))+'" r="3.2" fill="#1f7d66"/>'+xl+'</svg>';
+ const gs=pts.map(q=>conv(q.val-q.inv)),mg=Math.max.apply(null,gs.map(Math.abs))||1,Z=40,bw=Math.max(2,Math.min(14,(X1-X0)/n*.7));
+ const bars=gs.map((g,i)=>{const h=Math.abs(g)/mg*(Z-6);return '<rect x="'+(px(i)-bw/2)+'" y="'+(g>=0?Z-h:Z)+'" width="'+bw+'" height="'+Math.max(h,.6)+'" rx="1.5" fill="'+(g>=0?'#0f8a4b':'#c0392b')+'" opacity=".85"/>'}).join('');
+ const svg2='<svg class="chart" viewBox="0 0 555 84" role="img" aria-label="Прирост и убыток портфеля"><path d="M'+X0+' '+Z+'H'+X1+'" stroke="#b9c7c9"/><text x="0" y="'+(Z-14)+'" font-size="8.5" fill="#7a8f92">+'+cmp(mg)+'</text><text x="0" y="'+(Z+22)+'" font-size="8.5" fill="#7a8f92">−'+cmp(mg)+'</text>'+bars+'</svg>';
+ const line2=(l,v,k)=>'<div class="pair"><span>'+l+'</span><b'+(k?' class="'+k+'"':'')+'>'+v+'</b></div>';
+ return '<div class="box"><h2>Динамика портфеля</h2>'+
+  '<p class="sub"><span style="color:#8d7bc4">- - -</span> вложено · <span style="color:#1f7d66">━━</span> текущая стоимость. История оценена по ценам последних сделок, правая точка — по текущим ценам.'+(D.cut?' График начинается с первого учтённого пополнения.':'')+'</p>'+svg1+
+  '<h3 style="margin:10px 0 2px">Прирост / убыток по датам</h3>'+svg2+
+  line2('Вложено средств',show(p,c.inv))+line2('Текущая стоимость',show(p,c.act))+
+  line2('Прирост / убыток',sg(c.gain)+show(p,Math.abs(c.gain))+' ('+sg(c.gp)+nf(Math.abs(c.gp),1)+'%)',cl(c.gain))+
+  line2('в т. ч. изменение цен и курсов',sg(c.price)+show(p,Math.abs(c.price))+' ('+sg(c.pp)+nf(Math.abs(c.pp),1)+'%)',cl(c.price))+
+  line2('в т. ч. дивиденды и купоны',show(p,c.div))+'</div>'}
 function pgPortfolioOne(){
  const p=P(),dc=dcur(p);
  const insRow=i=>tr([esc(i.display||i.name)+NEW(i),nf(i.qty,4),money(i.price,i.cur),show(p,toU(p,i.qty*i.price,i.cur))+' <button class="textbtn" data-act="editins" data-v="'+i.id+'">Изменить</button>']);
@@ -519,7 +567,7 @@ function pgPortfolioOne(){
  const ops=opSorted(p.ops).map(opRow),gv=S.opView!='date';
  const cashBox='<div class="cashrow">'+['USD','KZT','RUB'].map(c=>'<div class="box"><small>Свободные средства '+c+'</small><div class="balance-value">'+money(p.cash[c]||0,c)+'</div></div>').join('')+'</div>';
  return head('Портфель','Позиции, денежные остатки и целевые доли',pills(p))+cashBox+
- '<div class="stack"><div class="box"><div class="between"><h2>Фактическая и целевая структура</h2><button data-act="alloc">Изменить цель</button></div>'+structTable(p)+'</div>'+
+ '<div class="stack">'+dynBox(p)+'<div class="box"><div class="between"><h2>Фактическая и целевая структура</h2><button data-act="alloc">Изменить цель</button></div>'+structTable(p)+'</div>'+
  dbCharts(p)+
  '<div class="box"><div class="between"><h2>Мои позиции</h2><button data-act="addins">'+ic('plus')+'Позиция</button></div>'+(rows.length?table(['Инструмент','Количество','Цена','Стоимость'],rows):'<div class="empty">'+(crows.length?'Открытых позиций нет.':'Позиций пока нет.')+'</div>')+
   (crows.length?'<div class="between clk" data-act="opgrp" data-v="__closed" style="cursor:pointer;margin-top:14px"><h3 style="margin:0">'+(cop?'−':'+')+' Закрытые позиции <small style="font-weight:400">('+crows.length+')</small></h3></div>'+(cop?table(['Инструмент','Количество','Цена','Стоимость'],crows):''):'')+'</div>'+
