@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.8.0';
+const APP_VER='3.8.1';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -195,11 +195,11 @@ function sched(l){
 
 /* ---------- каркас ---------- */
 const NAV=[
- ['g','ПОРТФЕЛЬ'],[0,'Обзор','home'],[1,'Портфель','brief'],[2,'Инструменты','chart',1],[3,'Календарь выплат','cal',1],[15,'Дивиденды и купоны','coin',1],[13,'Конвертер валют','swap'],[17,'Сейф','safe'],[18,'Депозиты','bank'],
+ ['g','ПОРТФЕЛЬ'],[0,'Обзор','home'],[1,'Портфель','brief'],[2,'Инструменты','chart',1],[3,'Прогноз выплат','cal',1],[15,'Дивиденды и купоны','coin',1],[13,'Конвертер валют','swap'],[17,'Сейф','safe'],[18,'Депозиты','bank'],
  ['g','ПЛАНИРОВАНИЕ'],[4,'Сценарии','spark'],[5,'Ипотека','home'],[16,'Аренда','key'],[6,'Журнал решений','book'],[7,'Наблюдения','eye'],
  ['g','ОБЯЗАТЕЛЬСТВА'],[9,'Кредит','card'],[10,'Рассрочка','bag'],[11,'Автокредит','car'],[12,'Долги','users'],
  ['d'],[14,'Настройки','gear'],[8,'Источники','link']];
-const TITLES={0:'Обзор',1:'Портфель',2:'Инструменты',3:'Календарь выплат',4:'Сценарии',5:'Ипотека',6:'Журнал решений',7:'Наблюдения',8:'Источники',9:'Кредит',10:'Рассрочка',11:'Автокредит',12:'Долги',13:'Конвертер валют',14:'Настройки',15:'Дивиденды и купоны',16:'Аренда',17:'Сейф',18:'Депозиты'};
+const TITLES={0:'Обзор',1:'Портфель',2:'Инструменты',3:'Прогноз выплат',4:'Сценарии',5:'Ипотека',6:'Журнал решений',7:'Наблюдения',8:'Источники',9:'Кредит',10:'Рассрочка',11:'Автокредит',12:'Долги',13:'Конвертер валют',14:'Настройки',15:'Дивиденды и купоны',16:'Аренда',17:'Сейф',18:'Депозиты'};
 function subOpen(id){return (S.subOpen||[]).includes(id)}
 function renderSide(){
  let h='<div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg></span>Капитал</div>';
@@ -605,20 +605,23 @@ function payForecast(p,months){
  });
  res.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);return res}
 function forecastBox(p){
- const F=payForecast(p,12);
- if(!F.length)return '<div class="box"><h2>Прогноз выплат на 12 месяцев</h2><div class="empty">Недостаточно истории: прогноз строится по бумагам с остатком и двумя или более полученными выплатами одного типа.</div></div>';
- const byM={};F.forEach(x=>{const k=x.date.slice(0,7);byM[k]=(byM[k]||0)+toU(p,x.amt,x.cur)});
+ const t=today(),end=addM(t,12);
+ const pl=p.planned.map(x=>({date:x.date,name:x.name,type:x.type,cur:x.cur,amt:num(x.amt),basis:x.basis||'Ручной план',id:x.id,plan:1}));
+ const near=(a,b)=>Math.abs(dayN(a)-dayN(b))<=5;
+ const fc=payForecast(p,12).map((x,k)=>Object.assign(x,{k:k})).filter(x=>!pl.some(z=>z.name==x.name&&near(z.date,x.date)));
+ const all=pl.concat(fc).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+ if(!all.length)return '<div class="box"><h2>Прогноз выплат</h2><div class="empty">Выплат пока нет. Добавьте плановую выплату или загрузите историю: прогноз строится по бумагам с остатком и двумя или более полученными выплатами.</div></div>';
+ const byM={};all.filter(x=>x.date>=t&&x.date<=end).forEach(x=>{const k=x.date.slice(0,7);byM[k]=(byM[k]||0)+toU(p,x.amt,x.cur)});
  const keys=Object.keys(byM).sort(),tot=keys.reduce((s,k)=>s+byM[k],0),mx=Math.max.apply(null,keys.map(k=>byM[k]))||1;
  const bars=keys.map(k=>'<div class="pair"><span>'+MON[+k.slice(5)-1]+' '+k.slice(0,4)+'</span><span style="flex:1;margin:0 10px;align-self:center"><i style="display:block;height:8px;border-radius:4px;background:#23846b;width:'+Math.max(3,byM[k]/mx*100)+'%"></i></span><b>≈ '+show(p,byM[k])+'</b></div>').join('');
- const rows=F.map((x,k)=>tr([fd(x.date),esc(x.name),x.type,'≈ '+money(x.amt,x.cur),esc(x.basis)+' <button class="textbtn" data-act="fc2plan" data-v="'+k+'">В план</button>'])).join('');
- return '<div class="box"><h2>Прогноз выплат на 12 месяцев</h2><p class="sub">Расчёт по ранее полученным выплатам: периодичность определяется по датам прошлых выплат, сумма — по последней выплате на одну бумагу, умноженной на текущее количество. Итого за год: <b>≈ '+show(p,tot)+'</b></p>'+bars+'</div>'+
- '<div class="box"><h2>Ожидаемые выплаты по датам</h2>'+table(['Дата','Инструмент','Выплата','Сумма','Основание'],F.map((x,k)=>tr([fd(x.date),esc(x.name),x.type,'≈ '+money(x.amt,x.cur),esc(x.basis)+' <button class="textbtn" data-act="fc2plan" data-v="'+k+'">В план</button>'])))+'</div>'}
+ const rows=all.map(x=>tr([fd(x.date),esc(x.name),x.type,(x.plan?'':'≈ ')+money(x.amt,x.cur),x.plan?esc(x.basis)+' <button class="textbtn" data-act="receive" data-v="'+x.id+'">Учесть получение</button>':'прогноз: '+esc(x.basis)+' <button class="textbtn" data-act="fc2plan" data-v="'+x.k+'">В план</button>']));
+ return '<div class="box"><h2>Прогноз выплат на 12 месяцев</h2><p class="sub">Плановые выплаты и расчёт по ранее полученным: периодичность определяется по датам прошлых выплат, сумма — по последней выплате на одну бумагу, умноженной на текущее количество. Итого за год: <b>≈ '+show(p,tot)+'</b></p>'+bars+'</div>'+
+ '<div class="box"><div class="between"><h2>Выплаты по датам</h2></div>'+table(['Дата','Инструмент','Выплата','Сумма','Основание'],rows)+'</div>'}
 function pgCalendar(){
  const p=P();
- const rows=p.planned.slice().sort((a,b)=>a.date<b.date?-1:1).map(x=>tr([x.date,esc(x.name),x.type,money(x.amt,x.cur),esc(x.basis)+' <button class="textbtn" data-act="receive" data-v="'+x.id+'">Учесть получение</button>']));
- return head('Календарь выплат','Купоны и дивиденды по датам выплаты','<button data-act="addpay">'+ic('plus')+'Выплата</button>')+
- '<div class="box">'+(rows.length?table(['Дата','Инструмент','Выплата','Сумма','Основание'],rows):'<div class="empty">Запланированных выплат нет.</div>')+'</div>'+
- forecastBox(p)+'<p class="hint">Nasdaq недоступен для части бумаг. Использованы доступные графики эмитентов и история портфеля.</p><p class="hint" style="margin-top:6px">≈ — оценка по последней известной выплате на бумагу. Прогноз появляется после двух или более регулярных выплат. План не зачисляется на денежный остаток.</p>'}
+ return head('Прогноз выплат','Плановые и расчётные купоны и дивиденды по датам выплаты','<button data-act="addpay">'+ic('plus')+'Выплата</button>')+
+ forecastBox(p)+
+ '<p class="hint">≈ — оценка по ранее полученным выплатам. Плановые и прогнозные выплаты не зачисляются на денежный остаток, пока вы не нажмёте «Учесть получение».</p>'}
 
 function pgDividends(){
  const p=P(),f=S.dflt||'Все';
