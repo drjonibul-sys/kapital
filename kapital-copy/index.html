@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.15.0';
+const APP_VER='3.15.1';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -1190,7 +1190,7 @@ function insModal(id){
  g('cat').addEventListener('change',()=>{F.querySelector('#insmat').style.display=g('cat').value=='Облигации'?'block':'none'});
  if(i&&(!i.isin||!i.full||!i.market))auto()}
 /* ---------- автообновление курсов ---------- */
-function ftxt(url,enc){const ac=new AbortController();const t=setTimeout(()=>ac.abort(),9000);
+function ftxt(url,enc,ms){const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms||9000);
  return fetch(url,{signal:ac.signal,cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).then(b=>{clearTimeout(t);return new TextDecoder(enc||'utf-8').decode(b)},e=>{clearTimeout(t);throw e})}
 const p2=n=>('0'+n).slice(-2);
 function parseNBK(xml){const d=new DOMParser().parseFromString(xml,'text/xml');const o={};
@@ -1220,12 +1220,26 @@ function pxSym(i){
  const n=String(i.name||'').trim().toUpperCase();
  const m=/^([A-Z][A-Z0-9\-]{0,9})\.US$/.exec(n);if(m)return m[1];
  return /^[A-Z]{1,5}$/.test(n)?n:''}
-function pxGet(sym){
- const q=h=>ftxt('https://'+h+'/v8/finance/chart/'+encodeURIComponent(sym)+'?range=5d&interval=1d').then(x=>{const m=((JSON.parse(x).chart||{}).result||[])[0];
+const PXS=[
+ {n:'Yahoo Finance',f:(y,h)=>pxYahoo('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(y)+'?range=5d&interval=1d')},
+ {n:'Yahoo Finance',f:(y,h)=>pxYahoo('https://query2.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(y)+'?range=5d&interval=1d')},
+ {n:'Stooq',f:(y,h)=>pxStooq('https://stooq.com/q/l/?s='+encodeURIComponent(y.toLowerCase())+'.us&f=sd2t2c&h&e=csv',y)},
+ {n:'Yahoo Finance (через прокси)',f:(y,h)=>pxYahoo('https://api.allorigins.win/raw?url='+encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(y)+'?range=5d&interval=1d'))},
+ {n:'Stooq (через прокси)',f:(y,h)=>pxStooq('https://api.allorigins.win/raw?url='+encodeURIComponent('https://stooq.com/q/l/?s='+encodeURIComponent(y.toLowerCase())+'.us&f=sd2t2c&h&e=csv'),y)},
+ {n:'Yahoo Finance (через прокси 2)',f:(y,h)=>pxYahoo('https://corsproxy.io/?url='+encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(y)+'?range=5d&interval=1d'))}
+];
+function pxYahoo(u){return ftxt(u,0,7000).then(x=>{const m=((JSON.parse(x).chart||{}).result||[])[0];
   if(!m||!m.meta||!(m.meta.regularMarketPrice>0))throw new Error('нет цены');
   const t=m.meta.regularMarketTime?new Date(m.meta.regularMarketTime*1000):new Date();
-  return{price:m.meta.regularMarketPrice,cur:String(m.meta.currency||'').toUpperCase(),date:t.getFullYear()+'-'+p2(t.getMonth()+1)+'-'+p2(t.getDate())}});
- return q('query1.finance.yahoo.com').catch(()=>q('query2.finance.yahoo.com'))}
+  return{price:m.meta.regularMarketPrice,cur:String(m.meta.currency||'').toUpperCase(),date:t.getFullYear()+'-'+p2(t.getMonth()+1)+'-'+p2(t.getDate())}})}
+function pxStooq(u,y){return ftxt(u,0,7000).then(x=>{const L=String(x).trim().split(/\r?\n/);if(L.length<2)throw new Error('нет цены');const c=L[1].split(',');
+  const pr=parseFloat(c[3]);if(!(pr>0)||!/^\d{4}-\d\d-\d\d$/.test(c[1]||''))throw new Error('нет цены');return{price:pr,cur:'USD',date:c[1]}})}
+const PXR2={dead:{},ok:-1,errs:[]};
+function pxGet(sym){
+ const order=PXS.map((x,k)=>k).filter(k=>!PXR2.dead[k]);if(PXR2.ok>=0){const j=order.indexOf(PXR2.ok);if(j>0){order.splice(j,1);order.unshift(PXR2.ok)}}
+ let p=Promise.reject(new Error('нет доступных источников'));
+ order.forEach(k=>{p=p.catch(()=>PXS[k].f(sym).then(r=>{PXR2.ok=k;r.src=PXS[k].n;return r},e=>{const m=String(e&&e.message||e);if(m!='нет цены'){PXR2.dead[k]=1;PXR2.errs.push(PXS[k].n+': '+(m=='Failed to fetch'||m=='Load failed'?'запрос заблокирован или сеть недоступна':m=='The user aborted a request.'||/abort/i.test(m)?'нет ответа за 7 с':m))}throw e}))});
+ return p}
 function refreshPrices(manual){
  S.px=S.px||{};
  if(!manual&&S.px.auto===false)return Promise.resolve();
@@ -1234,15 +1248,15 @@ function refreshPrices(manual){
  S.pf.forEach(p=>p.ins.forEach(i=>{const y=pxSym(i);if(!y)return;(map[y]=map[y]||[]).push({i:i,p:p})}));
  const syms=Object.keys(map).sort((a,b)=>{const h=k=>map[k].some(o=>o.i.qty>0)?0:1;return h(a)-h(b)}).slice(0,60);
  if(!syms.length){S.px.status='Нет бумаг для автообновления цен (поддерживаются акции и фонды в USD; для других укажите тикер источника в карточке позиции).';save();return Promise.resolve()}
- let ok=0,fail=0,chg=0;
+ let ok=0,fail=0,chg=0;PXR2.dead={};PXR2.errs=[];
  const one=y=>pxGet(y).then(r=>{map[y].forEach(o=>{const i=o.i;
     if(r.cur&&r.cur!=i.cur){return}
     if(i.date&&r.date<i.date&&i.price)return;
     if(Math.abs(num(i.price)-r.price)>1e-9)chg++;i.price=r.price;i.date=r.date});ok++},e=>{fail++});
  PXR.busy=new Promise(res=>{let k=0;const w=()=>{const b=syms.slice(k,k+6);k+=6;if(!b.length)return res();Promise.all(b.map(one)).then(w)};w()}).then(()=>{
   const R=S.px;
-  if(!ok){R.status='Нет связи с источником цен — применены последние сохранённые цены'+(R.at?' от '+new Date(R.at).toLocaleDateString('ru-RU'):'')+'.';if(!manual&&!document.querySelector('dialog[open]'))toast('Нет интернета — цены бумаг прежние');if(manual)toast('Нет связи с источником цен. Использованы последние сохранённые цены.')}
-  else{R.at=new Date().toISOString();R.status='Обновлено '+new Date().toLocaleString('ru-RU')+' · Yahoo Finance · бумаг: '+ok+(fail?', не получено: '+fail:'')+'.';if(manual)toast('Цены обновлены: '+ok+(fail?' (не получено '+fail+')':''))}
+  if(!ok){const off=navigator.onLine===false,er=Array.from(new Set(PXR2.errs)).slice(0,3).join('; ');R.status=(off?'Нет интернета':'Источники цен не ответили'+(er?' ('+er+')':''))+' — применены последние сохранённые цены'+(R.at?' от '+new Date(R.at).toLocaleDateString('ru-RU'):'')+'.';if(!manual&&!document.querySelector('dialog[open]'))toast(off?'Нет интернета — цены бумаг прежние':'Источники цен недоступны — цены прежние');if(manual)toast(off?'Нет интернета. Использованы последние сохранённые цены.':'Источники цен не ответили. Использованы последние сохранённые цены.')}
+  else{R.at=new Date().toISOString();R.status='Обновлено '+new Date().toLocaleString('ru-RU')+' · '+(PXS[PXR2.ok]?PXS[PXR2.ok].n:'Yahoo Finance')+' · бумаг: '+ok+(fail?', не получено: '+fail:'')+'.';if(manual)toast('Цены обновлены: '+ok+(fail?' (не получено '+fail+')':''))}
   save();if(!document.querySelector('dialog[open]'))draw()}).then(()=>{PXR.busy=null},()=>{PXR.busy=null});
  return PXR.busy}
 function taxRule(cur,name){const I=S.divTaxIns||{};return (name&&I[name])||(S.divTax||{})[cur]}
