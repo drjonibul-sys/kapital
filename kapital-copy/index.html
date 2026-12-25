@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.10.0';
+const APP_VER='3.11.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -471,7 +471,7 @@ function pgPortfolio(){
  if(!PFV)return pgPortfolioList();
  return '<p style="margin:0 0 10px"><button class="textbtn" data-act="pfall">← Все портфели</button></p>'+pgPortfolioOne()}
 const OPO={};
-const opRow=o=>tr([o.date,esc(o.name)+NEW(o),o.type,money(o.amt,o.cur),o.status],'class="clk" data-act="editop" data-v="'+o.id+'" title="Нажмите, чтобы изменить операцию"');
+const opRow=o=>tr([o.date,esc(o.name)+NEW(o)+(o.type=='Конвертация'&&o.fromCur?' <small style="color:#7a8f92">'+money(o.fromAmt,o.fromCur)+' → курс '+nf(num(o.fromAmt)/Math.max(num(o.amt),1e-9),4)+'</small>':''),o.type,money(o.amt,o.cur),o.status],'class="clk" data-act="editop" data-v="'+o.id+'" title="Нажмите, чтобы изменить операцию"');
 const opSorted=a=>a.slice().sort((x,y)=>(y.date+(y.time||''))>(x.date+(x.time||''))?1:-1);
 function opGroups(p){
  const byRef={};p.ops.forEach(o=>{if(o.ref)byRef[o.ref]=o});
@@ -1024,11 +1024,12 @@ function editOpModal(id){
   if(!p.start||n.date<p.start)p.start=n.date});
  const swap=()=>{const form=$('#mf');const f=Object.fromEntries(new FormData(form));const o2=Object.assign({},old,{date:f.date,ref:f.ref,cur:f.cur||old.cur,name:f.name||old.name,qty:num(f.qty),amt:num(f.amt),fee:num(f.fee),fromCur:f.fromCur,fromAmt:num(f.fromAmt)});const tmp=document.createElement('div');tmp.innerHTML=opEditFields(f.type,o2,p);form.querySelector('.fields').replaceWith(tmp.firstElementChild);fmtAll(form);$('#mf [name=type]').addEventListener('change',swap)};
  $('#mf [name=type]').addEventListener('change',swap)}
+function cvRate(p,from,to){const a=toU(p,1,from),b=toU(p,1,to);return a>0&&b>0?b/a:0}
 function opModal(def){
  const p=P();def=def||{};
  const t0=def.type||'Пополнение';
  const body=()=>{
-  const t=$('#mf [name=type]')?$('#mf [name=type]').value:t0;let h=fld('Операция','type',t,{opts:['Пополнение','Покупка','Продажа','Дивиденд','Купон']})+fld('Дата','date',today(),{type:'date'});
+  const t=$('#mf [name=type]')?$('#mf [name=type]').value:t0;let h=fld('Операция','type',t,{opts:['Пополнение','Конвертация','Покупка','Продажа','Дивиденд','Купон']})+fld('Дата','date',today(),{type:'date'});
   let insOpts=p.ins.map(i=>i.name),extra='';
   if(t=='Купон'){insOpts=p.ins.filter(i=>i.cat==1).map(i=>i.name);if(def.name&&def.type=='Купон'&&!insOpts.includes(def.name)&&p.ins.some(i=>i.name==def.name))insOpts.push(def.name);
    if(!insOpts.length)extra='<p class="wide" style="color:#b3402f;margin:0;font-size:13px">В портфеле нет облигаций — купон можно внести только по облигации. Сначала добавьте её в «Инструментах».</p>'}
@@ -1036,17 +1037,26 @@ function opModal(def){
    if(!all){insOpts=p.ins.filter(i=>i.cat!=1).map(i=>i.name);if(def.name&&def.type=='Дивиденд'&&!insOpts.includes(def.name)&&p.ins.some(i=>i.name==def.name))insOpts.push(def.name)}
    extra='<label class="wide" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="all"'+(all?' checked':'')+'> Выбрать вручную из всех инструментов (если нужного нет в списке)</label>'}
   if(t=='Пополнение')h+=fld('Валюта','cur',def.cur||'KZT',{opts:['USD','KZT','RUB']})+fld('Сумма в валюте операции','amt',def.amt||nf(p.goal||0,0),{num:1});
+  else if(t=='Конвертация'){const fc0=def.fromCur||(p.cash.KZT>0?'KZT':'USD'),tc0=def.cur||(fc0=='USD'?'KZT':'USD'),r0=cvRate(p,fc0,tc0);
+   h+=fld('Списать (валюта)','fcur',fc0,{opts:CURS})+fld('Сумма списания','famt','',{num:1})+fld('Получить (валюта)','tcur',tc0,{opts:CURS})+fld('Курс: сколько списываемой валюты за 1 получаемую','rate',r0?nf(r0,4):'',{num:1})+fld('Будет зачислено','ramt','',{num:1,wide:1})}
   else if(t=='Покупка')h+=fld('Инструмент','name',insOpts[0]||'',{opts:insOpts})+fld('Количество','qty','1',{num:1})+fld('Цена покупки','price','1',{num:1});
   else if(t=='Продажа'){const held=p.ins.filter(i=>i.qty>1e-9),cur0=held.find(i=>i.name==def.name)||held[0];
    if(!held.length)h+='<p class="wide" style="color:#b3402f;margin:0;font-size:13px">В портфеле нет бумаг для продажи. Сначала добавьте позицию или загрузите отчёт брокера.</p>';
    h+=fld('Инструмент','name',cur0?cur0.name:'',{opts:held.map(i=>i.name),wide:1})+fld('Количество к продаже','qty',cur0?nf(cur0.qty,6):'0',{num:1})+fld('Цена продажи','price',cur0?nf(cur0.price,4):'0',{num:1})+fld('Комиссия, в валюте бумаги','fee','0',{num:1})}
   else h+=extra+fld('Инструмент','name',(def.name&&insOpts.includes(def.name)?def.name:insOpts[0])||'',{opts:insOpts,wide:1})+fld(t=='Дивиденд'?'Сумма дивиденда до налога':'Сумма в валюте операции','amt',def.amt||'',{num:1})+(t=='Дивиденд'?fld('Удержанный налог (рассчитывается автоматически, можно изменить)','tax','',{num:1}):'')+fld('Статус','status','Получено',{opts:['Получено','Запланировано']});
   h+=fld('Номер операции (при наличии)','ref','',{wide:1});
-  const note=t=='Продажа'?'Продажа увеличивает свободные средства на сумму сделки за вычетом комиссии и уменьшает количество бумаги. <span id="sellres"></span>':t=='Пополнение'?'Пополнение увеличивает свободные средства.':t=='Покупка'?'Покупка списывается из свободных средств. Так можно реинвестировать полученную выплату.':'После получения выплата зачисляется на денежный остаток в валюте бумаги.';
+  const note=t=='Конвертация'?'Конвертация списывает свободные деньги в одной валюте и зачисляет в другой по указанному курсу. Курс подставляется по курсу оценки портфеля и может быть изменён. <span id="cvres"></span>':t=='Продажа'?'Продажа увеличивает свободные средства на сумму сделки за вычетом комиссии и уменьшает количество бумаги. <span id="sellres"></span>':t=='Пополнение'?'Пополнение увеличивает свободные средства.':t=='Покупка'?'Покупка списывается из свободных средств. Так можно реинвестировать полученную выплату.':'После получения выплата зачисляется на денежный остаток в валюте бумаги.';
   return fields(h)+'<p class="hint">'+note+'</p>'};
  modal('Новая операция',body(),f=>{
   const d=f.date||today();const o={id:uid(),date:d,status:'Учтено',ref:f.ref};
   if(f.type=='Пополнение'){const a=num(f.amt);if(a<=0)return 'Введите сумму.';Object.assign(o,{type:'Пополнение',name:'Свободные средства',cur:f.cur,amt:a});if(!p.start)p.start=d}
+  else if(f.type=='Конвертация'){const fa=num(f.famt),rt=num(f.rate);let ra=num(f.ramt);
+   if(f.fcur==f.tcur)return 'Выберите разные валюты.';if(fa<=0)return 'Введите сумму списания.';
+   if(!(ra>0)){if(!(rt>0))return 'Введите курс или сумму зачисления.';ra=Math.round(fa/rt*100)/100}
+   if(ra<=0)return 'Сумма зачисления должна быть больше нуля.';
+   if((p.cash[f.fcur]||0)+1e-9<fa)return 'Недостаточно свободных средств: доступно '+money(p.cash[f.fcur]||0,f.fcur)+'.';
+   Object.assign(o,{type:'Конвертация',name:'Конвертация',cur:f.tcur,amt:ra,fromCur:f.fcur,fromAmt:fa,rate:fa/ra});
+   setTimeout(()=>toast('Конвертация: '+money(fa,f.fcur)+' → '+money(ra,f.tcur)),50)}
   else if(f.type=='Продажа'){const i=p.ins.find(x=>x.name==f.name);if(!i)return 'Нет бумаги для продажи.';const q=num(f.qty),pr=num(f.price),fe=num(f.fee);
    if(q<=0||pr<=0)return 'Введите количество и цену продажи.';if(fe<0)return 'Комиссия не может быть отрицательной.';
    if(q>i.qty+1e-9)return 'В портфеле только '+nf(i.qty,6)+' шт. '+i.name+'.';
@@ -1068,6 +1078,12 @@ function opModal(def){
   el.textContent='В портфеле: '+nf(i.qty,6)+' шт.'+(num(i.cost)>0&&q>0&&pr>0?' Результат сделки: '+((q*(pr-num(i.cost))-fe)>=0?'+':'−')+money(Math.abs(q*(pr-num(i.cost))-fe),i.cur)+' (к средней цене покупки '+nf(i.cost,2)+').':'')};
  const wire=()=>{$('#mf [name=type]').addEventListener('change',swap);const a=$('#mf [name=all]');if(a)a.addEventListener('change',swap);
   const F=$('#mf'),nmEl=F.querySelector('[name=name]');
+  if(F.querySelector('#cvres')){const g=k=>F.querySelector('[name='+k+']'),hint=()=>{const c=g('fcur').value;$('#cvres').textContent='Доступно: '+money(p.cash[c]||0,c)+'.'};
+   const fromRate=()=>{const fa=num(g('famt').value),rt=num(g('rate').value);g('ramt').value=fa>0&&rt>0?nf(fa/rt,2):''};
+   const resetRate=()=>{const r=cvRate(p,g('fcur').value,g('tcur').value);g('rate').value=r?nf(r,4):'';fromRate();hint()};
+   g('fcur').addEventListener('change',resetRate);g('tcur').addEventListener('change',resetRate);
+   g('famt').addEventListener('input',fromRate);g('rate').addEventListener('input',fromRate);
+   g('ramt').addEventListener('input',()=>{const fa=num(g('famt').value),ra=num(g('ramt').value);if(fa>0&&ra>0)g('rate').value=nf(fa/ra,4)});hint()}
   const txEl=F.querySelector('[name=tax]'),amEl=F.querySelector('[name=amt]');
   if(txEl&&nmEl&&amEl){const upd=()=>{if(txEl.dataset.m)return;const i=p.ins.find(x=>x.name==nmEl.value);const t=i?taxCalc(i.cur,num(amEl.value),i.name):0;txEl.value=t>0?nf(t,2):''};
    txEl.addEventListener('input',()=>{txEl.dataset.m=txEl.value.trim()===''?'':'1'});amEl.addEventListener('input',upd);nmEl.addEventListener('change',upd);upd()}
