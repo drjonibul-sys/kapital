@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.15.2';
+const APP_VER='3.16.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -482,7 +482,7 @@ function pgPortfolio(){
  if(!PFV)return pgPortfolioList();
  return '<p style="margin:0 0 10px"><button class="textbtn" data-act="pfall">← Все портфели</button></p>'+pgPortfolioOne()}
 const OPO={};
-const opRow=o=>tr([o.date,esc(o.name)+NEW(o)+(o.type=='Конвертация'&&o.fromCur?' <small style="color:#7a8f92">'+money(o.fromAmt,o.fromCur)+' → курс '+nf(num(o.fromAmt)/Math.max(num(o.amt),1e-9),4)+'</small>':''),o.type,money(o.amt,o.cur),o.status],'class="clk" data-act="editop" data-v="'+o.id+'" title="Нажмите, чтобы изменить операцию"');
+const opRow=o=>tr([o.date,esc(o.name)+NEW(o)+(o.type=='Конвертация'&&o.fromCur?' <small style="color:#7a8f92">'+money(o.fromAmt,o.fromCur)+' → курс '+nf(num(o.fromAmt)/Math.max(num(o.amt),1e-9),4)+'</small>':'')+((o.type=='Покупка'||o.type=='Продажа')&&num(o.fee)>0?' <small style="color:#7a8f92">комиссия '+money(o.fee,o.cur)+'</small>':''),o.type,money(o.amt,o.cur),o.status],'class="clk" data-act="editop" data-v="'+o.id+'" title="Нажмите, чтобы изменить операцию"');
 const opSorted=a=>a.slice().sort((x,y)=>(y.date+(y.time||''))>(x.date+(x.time||''))?1:-1);
 function opGroups(p){
  const byRef={};p.ops.forEach(o=>{if(o.ref)byRef[o.ref]=o});
@@ -1023,7 +1023,7 @@ function opEditFields(t,o,p){
  const insN=p.ins.map(i=>i.name);if(o.name&&!['Свободные средства','Конвертация'].includes(o.name)&&!insN.includes(o.name))insN.push(o.name);
  let h=fld('Операция','type',t,{opts:OPT})+fld('Дата','date',o.date||today(),{type:'date'});
  const nm=insN.includes(o.name)?o.name:(insN[0]||'');
- if(TRADE.includes(t))h+=fld('Инструмент','name',nm,{opts:insN,wide:1})+fld('Валюта','cur',o.cur||'USD',{opts:CURS})+fld('Количество','qty',nf(o.qty||0,6),{num:1})+fld('Сумма сделки','amt',nf(o.amt||0,4),{num:1})+fld(t=='Погашение'?'Комиссия (не используется)':'Комиссия','fee',nf(o.fee||0,4),{num:1});
+ if(TRADE.includes(t))h+=fld('Инструмент','name',nm,{opts:insN,wide:1})+fld('Валюта','cur',o.cur||'USD',{opts:CURS})+fld('Количество','qty',nf(o.qty||0,6),{num:1})+fld('Сумма сделки','amt',nf(o.amt||0,4),{num:1})+fld(t=='Погашение'?'Комиссия (не используется)':'Комиссия брокера','fee',nf(o.fee||0,4),{num:1});
  else if(t=='Дивиденд'||t=='Купон')h+=fld('Инструмент','name',nm,{opts:insN,wide:1})+fld('Валюта','cur',o.cur||'USD',{opts:CURS})+fld('Сумма','amt',nf(o.amt||0,4),{num:1});
  else if(t=='Конвертация')h+=fld('Из валюты','fromCur',o.fromCur||'KZT',{opts:CURS})+fld('Списано','fromAmt',nf(o.fromAmt||0,4),{num:1})+fld('В валюту','cur',o.cur||'USD',{opts:CURS})+fld('Получено','amt',nf(o.amt||0,4),{num:1});
  else h+=fld('Валюта','cur',o.cur||'USD',{opts:CURS})+fld('Сумма','amt',nf(o.amt||0,4),{num:1});
@@ -1078,10 +1078,10 @@ function opModal(def){
    '<div class="wide" id="newins" style="display:'+(dn==NEWINS?'block':'none')+'"><div class="fields">'+fld('Тикер эмитента (например AAPL.US)','nname','',{wide:1,ph:'AAPL.US'})+fld('Валюта','ncur','USD',{opts:CURS})+fld('Класс для распределения','ncat','Акции, фонды и прочие бумаги',{opts:['Акции, фонды и прочие бумаги','Облигации']})+fld('Название для отображения','ndisp','')+fld('ISIN (если не указан — подставится автоматически)','nisin','')+'<p class="hint wide" id="nisinres" style="margin:0"></p>'+
    fld('Эмитент платит дивиденды?','ndiv','Нет',{opts:['Нет','Да'],wide:1})+
    '<div class="wide" id="newdiv" style="display:none"><div class="fields">'+fld('Периодичность выплат','nfreq','Раз в квартал',{opts:DFREQ.map(x=>x[0])})+fld('Ставка налога с дивидендов, % (пусто — по настройкам)','ntax','',{num:1})+fld('Крайняя дата выплаты','nlast','',{type:'date'})+fld('Размер дивиденда на 1 бумагу за выплату','nps','',{num:1})+'<p class="hint wide" id="nyield" style="margin:0"></p></div></div></div></div>'+
-   fld('Количество','qty','1',{num:1})+fld('Цена покупки','price','1',{num:1})}
+   fld('Количество','qty','1',{num:1})+fld('Цена покупки','price','1',{num:1})+fld('Комиссия брокера, в валюте бумаги','fee','0',{num:1})}
   else if(t=='Продажа'){const held=p.ins.filter(i=>i.qty>1e-9),cur0=held.find(i=>i.name==def.name)||held[0];
    if(!held.length)h+='<p class="wide" style="color:#b3402f;margin:0;font-size:13px">В портфеле нет бумаг для продажи. Сначала добавьте позицию или загрузите отчёт брокера.</p>';
-   h+=fld('Инструмент','name',cur0?cur0.name:'',{opts:held.map(i=>i.name),wide:1})+fld('Количество к продаже','qty',cur0?nf(cur0.qty,6):'0',{num:1})+fld('Цена продажи','price',cur0?nf(cur0.price,4):'0',{num:1})+fld('Комиссия, в валюте бумаги','fee','0',{num:1})}
+   h+=fld('Инструмент','name',cur0?cur0.name:'',{opts:held.map(i=>i.name),wide:1})+fld('Количество к продаже','qty',cur0?nf(cur0.qty,6):'0',{num:1})+fld('Цена продажи','price',cur0?nf(cur0.price,4):'0',{num:1})+fld('Комиссия брокера, в валюте бумаги','fee','0',{num:1})}
   else h+=extra+fld('Инструмент','name',(def.name&&insOpts.includes(def.name)?def.name:insOpts[0])||'',{opts:insOpts,wide:1})+fld(t=='Дивиденд'?'Сумма дивиденда до налога':'Сумма в валюте операции','amt',def.amt||'',{num:1})+(t=='Дивиденд'?fld('Удержанный налог (рассчитывается автоматически, можно изменить)','tax','',{num:1}):'')+fld('Статус','status','Получено',{opts:['Получено','Запланировано']});
   h+=fld('Номер операции (при наличии)','ref','',{wide:1});
   const note=t=='Конвертация'?'Конвертация списывает свободные деньги в одной валюте и зачисляет в другой по указанному курсу. Курс подставляется по курсу оценки портфеля и может быть изменён. <span id="cvres"></span>':t=='Продажа'?'Продажа увеличивает свободные средства на сумму сделки за вычетом комиссии и уменьшает количество бумаги. <span id="sellres"></span>':t=='Пополнение'?'Пополнение увеличивает свободные средства.':t=='Покупка'?'Покупка списывается из свободных средств. Так можно реинвестировать полученную выплату.':'После получения выплата зачисляется на денежный остаток в валюте бумаги.';
@@ -1102,7 +1102,7 @@ function opModal(def){
    if(q*pr-fe<0&&(p.cash[i.cur]||0)<fe-q*pr-1e-9)return 'Недостаточно свободных средств для комиссии.';
    const res=q*(pr-num(i.cost))-fe;Object.assign(o,{type:'Продажа',name:i.name,cur:i.cur,amt:q*pr,qty:q,price:pr,fee:fe});i.price=pr;i.date=d;
    setTimeout(()=>toast('Продажа учтена: '+nf(q,4)+' × '+nf(pr,2)+' = '+money(q*pr,i.cur)+(num(i.cost)>0?' · результат '+(res>=0?'+':'−')+money(Math.abs(res),i.cur):'')),50)}
-  else if(f.type=='Покупка'){let i=p.ins.find(x=>x.name==f.name);const q=num(f.qty),pr=num(f.price);let fresh=null;
+  else if(f.type=='Покупка'){let i=p.ins.find(x=>x.name==f.name);const q=num(f.qty),pr=num(f.price),fe=num(f.fee);let fresh=null;if(fe<0)return 'Комиссия не может быть отрицательной.';
    if(f.name==NEWINS){const nm=String(f.nname||'').trim();if(!nm)return 'Укажите тикер или название нового эмитента.';
     i=p.ins.find(x=>x.name==nm&&x.cur==f.ncur);
     if(!i){if(p.ins.some(x=>x.name==nm))return 'Бумага «'+nm+'» уже есть в другой валюте — укажите её валюту или другое название.';
@@ -1115,11 +1115,11 @@ function opModal(def){
       if(tx!==''){S.divTaxIns=S.divTaxIns||{};S.divTaxIns[nm]={mode:'pct',v:num(f.ntax)}}}
      i=fresh}}
    if(!i)return 'Сначала добавьте инструмент.';if(q<=0||pr<=0)return 'Введите количество и цену.';
-   if(fresh&&(p.cash[i.cur]||0)<q*pr-1e-9)return 'Недостаточно свободных средств в '+i.cur+'.';
+   if(fresh&&(p.cash[i.cur]||0)<q*pr+fe-1e-9)return 'Недостаточно свободных средств в '+i.cur+'.';
    if(fresh){p.ins.push(fresh);setTimeout(()=>toast('Эмитент добавлен в портфель: '+fresh.name),80);
     if(!fresh.isin)isinRemote(fresh.name).then(v=>{if(v&&!fresh.isin){fresh.isin=v;save();draw()}})}
-   if((p.cash[i.cur]||0)<q*pr-1e-9)return 'Недостаточно свободных средств в '+i.cur+'.';
-   Object.assign(o,{type:'Покупка',name:i.name,cur:i.cur,amt:q*pr,qty:q,price:pr});i.price=pr;i.date=d}
+   if((p.cash[i.cur]||0)<q*pr+fe-1e-9)return 'Недостаточно свободных средств в '+i.cur+' (с комиссией нужно '+money(q*pr+fe,i.cur)+').';
+   Object.assign(o,{type:'Покупка',name:i.name,cur:i.cur,amt:q*pr,qty:q,price:pr,fee:fe});i.price=pr;i.date=d}
   else{const i=p.ins.find(x=>x.name==f.name);if(!i)return f.type=='Купон'?'Нет облигации для купона. Сначала добавьте облигацию.':'Сначала добавьте инструмент.';const a=num(f.amt);if(a<=0)return 'Введите сумму.';
    let tx=0;if(f.type=='Дивиденд'){tx=String(f.tax||'').trim()===''?taxCalc(i.cur,a,i.name):num(f.tax);if(tx<0)return 'Налог не может быть отрицательным.';if(tx>=a)return 'Налог должен быть меньше суммы дивиденда.'}
    if(f.status=='Запланировано'){p.planned.push({id:uid(),date:d,name:i.name,type:f.type,cur:i.cur,amt:a-tx,basis:'Ручной план'+(tx>0?' (налог '+nf(tx,2)+')':'')});return ''}
