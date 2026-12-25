@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.9.0';
+const APP_VER='3.10.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -1057,7 +1057,7 @@ function opModal(def){
    if((p.cash[i.cur]||0)<q*pr-1e-9)return 'Недостаточно свободных средств в '+i.cur+'.';
    Object.assign(o,{type:'Покупка',name:i.name,cur:i.cur,amt:q*pr,qty:q,price:pr});i.price=pr;i.date=d}
   else{const i=p.ins.find(x=>x.name==f.name);if(!i)return f.type=='Купон'?'Нет облигации для купона. Сначала добавьте облигацию.':'Сначала добавьте инструмент.';const a=num(f.amt);if(a<=0)return 'Введите сумму.';
-   let tx=0;if(f.type=='Дивиденд'){tx=String(f.tax||'').trim()===''?taxCalc(i.cur,a):num(f.tax);if(tx<0)return 'Налог не может быть отрицательным.';if(tx>=a)return 'Налог должен быть меньше суммы дивиденда.'}
+   let tx=0;if(f.type=='Дивиденд'){tx=String(f.tax||'').trim()===''?taxCalc(i.cur,a,i.name):num(f.tax);if(tx<0)return 'Налог не может быть отрицательным.';if(tx>=a)return 'Налог должен быть меньше суммы дивиденда.'}
    if(f.status=='Запланировано'){p.planned.push({id:uid(),date:d,name:i.name,type:f.type,cur:i.cur,amt:a-tx,basis:'Ручной план'+(tx>0?' (налог '+nf(tx,2)+')':'')});return ''}
    Object.assign(o,{type:f.type,name:i.name,cur:i.cur,amt:a-tx});if(tx>0){o.tax=tx;o.gross=a}}
   p.ops.push(o);effect(p,o,1)
@@ -1069,7 +1069,7 @@ function opModal(def){
  const wire=()=>{$('#mf [name=type]').addEventListener('change',swap);const a=$('#mf [name=all]');if(a)a.addEventListener('change',swap);
   const F=$('#mf'),nmEl=F.querySelector('[name=name]');
   const txEl=F.querySelector('[name=tax]'),amEl=F.querySelector('[name=amt]');
-  if(txEl&&nmEl&&amEl){const upd=()=>{if(txEl.dataset.m)return;const i=p.ins.find(x=>x.name==nmEl.value);const t=i?taxCalc(i.cur,num(amEl.value)):0;txEl.value=t>0?nf(t,2):''};
+  if(txEl&&nmEl&&amEl){const upd=()=>{if(txEl.dataset.m)return;const i=p.ins.find(x=>x.name==nmEl.value);const t=i?taxCalc(i.cur,num(amEl.value),i.name):0;txEl.value=t>0?nf(t,2):''};
    txEl.addEventListener('input',()=>{txEl.dataset.m=txEl.value.trim()===''?'':'1'});amEl.addEventListener('input',upd);nmEl.addEventListener('change',upd);upd()}
   if(F.querySelector('#sellres')&&nmEl){nmEl.addEventListener('change',()=>{const i=p.ins.find(x=>x.name==nmEl.value);if(i){F.querySelector('[name=qty]').value=nf(i.qty,6);F.querySelector('[name=price]').value=nf(i.price,4)}sres()});
    ['qty','price','fee'].forEach(k=>F.querySelector('[name='+k+']').addEventListener('input',sres));sres()}};
@@ -1140,10 +1140,21 @@ function refreshPrices(manual){
   else{R.at=new Date().toISOString();R.status='Обновлено '+new Date().toLocaleString('ru-RU')+' · Yahoo Finance · бумаг: '+ok+(fail?', не получено: '+fail:'')+'.';if(manual)toast('Цены обновлены: '+ok+(fail?' (не получено '+fail+')':''))}
   save();if(!document.querySelector('dialog[open]'))draw()}).then(()=>{PXR.busy=null},()=>{PXR.busy=null});
  return PXR.busy}
-function taxCalc(cur,a){const c=(S.divTax||{})[cur];if(!c||!(num(c.v)>0)||!(a>0))return 0;const t=c.mode=='num'?Math.min(num(c.v),a):a*num(c.v)/100;return Math.round(t*100)/100}
+function taxRule(cur,name){const I=S.divTaxIns||{};return (name&&I[name])||(S.divTax||{})[cur]}
+function taxCalc(cur,a,name){const c=taxRule(cur,name);if(!c||!(num(c.v)>0)||!(a>0))return 0;const t=c.mode=='num'?Math.min(num(c.v),a):a*num(c.v)/100;return Math.round(t*100)/100}
 function taxBox(){const T=S.divTax||{};
  const line=c=>{const x=T[c];return SYM[c]+' — '+(x&&num(x.v)>0?(x.mode=='num'?'фиксированная сумма '+nf(x.v,2)+' '+SYM[c]+' с выплаты':nf(x.v,2)+'% от дивиденда'):'не удерживается')};
- return '<div class="box"><h2>Налог с дивидендов</h2><p class="sub">Удержанный налог подставляется автоматически при внесении выплаченного дивиденда: на счёт зачисляется сумма за вычетом налога. В форме операции налог можно ввести вручную — тогда он заменит расчётный. Купоны налогом не облагаются.</p><p class="sub" style="line-height:1.7">'+CURS.map(line).join('<br>')+'</p><div class="rowbtns"><button data-act="divtax">Настроить налог</button></div></div>'}
+ return '<div class="box"><h2>Налог с дивидендов</h2><p class="sub">Удержанный налог подставляется автоматически при внесении выплаченного дивиденда: на счёт зачисляется сумма за вычетом налога. В форме операции налог можно ввести вручную — тогда он заменит расчётный. Купоны налогом не облагаются. Ставку можно задать для валюты и отдельно для конкретного эмитента (например, MO.US — 15%, O.US — 30%).</p><p class="sub" style="line-height:1.7">'+CURS.map(line).join('<br>')+'</p>'+issuerTaxList()+'<div class="rowbtns"><button data-act="divtax">Ставки по валютам</button><button data-act="itax" data-v="">Ставка для эмитента</button></div></div>'}
+function issuerTaxList(){const I=S.divTaxIns||{},k=Object.keys(I).sort();
+ if(!k.length)return '<p class="sub">Ставок для отдельных эмитентов нет: действует ставка по валюте.</p>';
+ const d=x=>x.mode=='num'?'фикс. '+nf(x.v,2):nf(x.v,2)+'%';
+ return '<p class="sub" style="margin-bottom:4px">Ставки по эмитентам (приоритетнее ставки по валюте):</p>'+k.map(n=>'<div class="pair"><span>'+esc(n)+'</span><b>'+d(I[n])+' <button class="textbtn" data-act="itax" data-v="'+esc(n)+'">Изменить</button> <button class="textbtn" data-act="itaxdel" data-v="'+esc(n)+'">Удалить</button></b></div>').join('')}
+function itaxModal(name){const I=S.divTaxIns||{},x=I[name]||{};
+ const names=Array.from(new Set(S.pf.reduce((a,q)=>a.concat(q.ins.filter(i=>i.cat!=1).map(i=>i.name)),[]).concat(Object.keys(I)))).sort();
+ if(!names.length)return toast('Нет бумаг: сначала добавьте инструмент');
+ modal(name?'Ставка налога: '+name:'Ставка налога для эмитента',fields(fld('Эмитент / инструмент','name',name||names[0],{opts:names,wide:1})+fld('Тип удержания','mode',x.mode=='num'?'Числовое значение':'Процентная ставка',{opts:['Процентная ставка','Числовое значение']})+fld('Значение (% или сумма)','v',x.v!=null?nf(x.v,2):'',{num:1}))+'<p class="hint">Например: MO.US — 15%, O.US — 30%. Ставка эмитента заменяет ставку по валюте при расчёте налога с его дивидендов. Если указать 0, налог по этому эмитенту не удерживается.</p>',f=>{
+  const v=num(f.v),m=f.mode=='Числовое значение'?'num':'pct';if(String(f.v).trim()==='')return 'Введите значение.';if(v<0)return 'Значение не может быть отрицательным.';if(m=='pct'&&v>100)return 'Ставка не может быть больше 100%.';
+  S.divTaxIns=S.divTaxIns||{};if(name&&name!=f.name)delete S.divTaxIns[name];S.divTaxIns[f.name]={mode:m,v:v};toast('Ставка сохранена: '+f.name)},{ok:'Сохранить'})}
 function taxModal(){const T=S.divTax||{};
  const h=CURS.map(c=>{const x=T[c]||{};return fld('Тип удержания, '+c,'m_'+c,x.mode=='num'?'Числовое значение':'Процентная ставка',{opts:['Процентная ставка','Числовое значение']})+fld('Значение, '+c+' (% или сумма)','v_'+c,x.v?nf(x.v,2):'0',{num:1})}).join('');
  modal('Налог с дивидендов',fields(h)+'<p class="hint">Процентная ставка — доля от суммы дивиденда (например, 10). Числовое значение — фиксированная сумма налога с одной выплаты в валюте выплаты. Ноль — налог не удерживается.</p>',f=>{
@@ -1336,6 +1347,8 @@ document.addEventListener('click',e=>{
  case 'fc2plan':{const x=payForecast(p,12)[+v];if(!x)break;if(p.planned.some(z=>z.name==x.name&&z.date==x.date))return toast('Эта выплата уже в плане');p.planned.push({id:uid(),date:x.date,name:x.name,type:x.type,cur:x.cur,amt:Math.round(x.amt*100)/100,basis:'Прогноз по прошлым выплатам'});save();draw();toast('Добавлено в план: '+x.name);break}
  case 'refreshpx':refreshPrices(true);break;
  case 'divtax':taxModal();break;
+ case 'itax':itaxModal(v);break;
+ case 'itaxdel':if(S.divTaxIns){delete S.divTaxIns[v];save();draw();toast('Ставка эмитента удалена')}break;
  case 'pxtoggle':S.px=S.px||{};S.px.auto=S.px.auto===false;save();draw();if(S.px.auto)refreshPrices(true);break;
  case 'opview':S.opView=v;save();draw();break;
  case 'opgrp':OPO[v]=!OPO[v];draw();break;
