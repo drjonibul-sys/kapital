@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.13.0';
+const APP_VER='3.14.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -1140,16 +1140,38 @@ function opModal(def){
   if(F.querySelector('#sellres')&&nmEl){nmEl.addEventListener('change',()=>{const i=p.ins.find(x=>x.name==nmEl.value);if(i){F.querySelector('[name=qty]').value=nf(i.qty,6);F.querySelector('[name=price]').value=nf(i.price,4)}sres()});
    ['qty','price','fee'].forEach(k=>F.querySelector('[name='+k+']').addEventListener('input',sres));sres()}};
  wire()}
+function mktAuto(name,isin){const m={US:'США (NYSE/NASDAQ)',KZ:'Казахстан (KASE)',RU:'Россия (MOEX)'};const sf=tkSfx(name),ip=String(isin||'').slice(0,2).toUpperCase();return m[sf]||m[ip]||''}
+function fullLocal(name,self){const b=tkBase(name),sf=tkSfx(name);if(!b)return '';let r='';
+ S.pf.forEach(q=>q.ins.forEach(i=>{if(r||i===self||!i.full)return;if(tkBase(i.name)==b&&(!sf||!tkSfx(i.name)||tkSfx(i.name)==sf))r=i.full}));return r}
+function fullRemote(name){const b=tkBase(name);if(!/^[A-Z0-9\-]{1,10}$/.test(b))return Promise.resolve('');
+ const q='SELECT DISTINCT ?l WHERE{?c p:P414 ?st. ?st pq:P249 "'+b+'". ?c rdfs:label ?l. FILTER(lang(?l)="en")} LIMIT 5';
+ return ftxt('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q)).then(x=>{const v=Array.from(new Set(((JSON.parse(x).results||{}).bindings||[]).map(r=>r.l.value)));return v.length==1?v[0]:''}).catch(()=>'')}
 function insModal(id){
- const p=P();const i=id?p.ins.find(x=>x.id==id):null;const v=i||{name:'',display:'',full:'',isin:'',market:'',assetType:'',cat:0,cur:'USD',qty:0,cost:0,price:0,yield:'',pay:'',fee:'',maturity:'',risk:'',date:today(),url:''};
- const body=fields(fld('Тикер или название','name',v.name,{wide:1})+fld('Название для отображения','display',v.display)+fld('Полное название','full',v.full)+fld('ISIN','isin',v.isin)+fld('Рынок','market',v.market)+fld('Тип по отчёту','assetType',v.assetType)+
-  fld('Класс для распределения','cat',v.cat==1?'Облигации':'Акции, фонды и прочие бумаги',{opts:['Акции, фонды и прочие бумаги','Облигации']})+fld('Валюта','cur',v.cur,{opts:['USD','KZT','RUB']})+fld('Количество','qty',nf(v.qty,4),{num:1})+fld('Средняя цена покупки','cost',nf(v.cost,4),{num:1})+fld('Текущая цена','price',nf(v.price,4),{num:1})+
-  fld('Доходность и метод расчёта','yield',v.yield)+fld('Периодичность выплат','pay',v.pay)+fld('Комиссии','fee',v.fee)+fld('Погашение','maturity',v.maturity,{type:'date'})+fld('Ключевые риски','risk',v.risk,{wide:1})+fld('Дата данных','date',v.date,{type:'date'})+fld('Тикер для автообновления цены (Yahoo Finance)','sym',v.sym||'',{ph:'Например: AAPL'})+fld('Официальный источник','url',v.url,{type:'url',wide:1}))+
-  '<p class="hint">Позиция задаёт остаток по выписке. Для покупки за свободные средства используйте «Операция».</p>'+(i?'<div class="rowbtns"><button type="button" data-act="delins" data-v="'+i.id+'">Удалить позицию</button></div>':'');
+ const p=P();const i=id?p.ins.find(x=>x.id==id):null;const v=i||{name:'',display:'',full:'',isin:'',market:'',cat:0,cur:'USD',qty:0,cost:0,price:0,pay:'',maturity:'',risk:'',date:today(),url:''};
+ const PO=['Не выплачивает'].concat(DFREQ.map(x=>x[0]),['Раз в год и реже / нерегулярно']);if(v.pay&&PO.indexOf(v.pay)<0)PO.push(v.pay);
+ const isB=v.cat==1;
+ const body=fields(fld('Тикер','name',v.name,{wide:1,ph:'AAPL.US'})+fld('Название для отображения','display',v.display)+fld('Полное название (подставляется автоматически, можно ввести вручную)','full',v.full,{wide:1})+fld('ISIN (подставляется по тикеру)','isin',v.isin)+fld('Рынок (определяется автоматически)','market',v.market)+'<p class="hint wide" id="insres" style="margin:0"></p>'+
+  fld('Класс для распределения','cat',isB?'Облигации':'Акции, фонды и прочие бумаги',{opts:['Акции, фонды и прочие бумаги','Облигации']})+fld('Валюта','cur',v.cur,{opts:['USD','KZT','RUB']})+fld('Количество','qty',nf(v.qty,4),{num:1})+fld('Средняя цена покупки','cost',nf(v.cost,4),{num:1})+fld('Текущая цена','price',nf(v.price,4),{num:1})+
+  fld('Периодичность выплат дивидендов/купонов','pay',v.pay||'Не выплачивает',{opts:PO})+'<div class="wide" id="insmat" style="display:'+(isB?'block':'none')+'">'+fld('Погашение','maturity',v.maturity,{type:'date'})+'</div>'+fld('Ключевые риски','risk',v.risk,{wide:1})+fld('Дата данных','date',v.date,{type:'date'})+fld('Официальный источник','url',v.url,{type:'url',wide:1}))+
+  '<p class="hint">Позиция задаёт остаток по выписке. Для покупки за свободные средства используйте «Операция». Тикер для автообновления цены берётся из поля «Тикер».</p>'+(i?'<div class="rowbtns"><button type="button" data-act="delins" data-v="'+i.id+'">Удалить позицию</button></div>':'');
  modal(i?'Изменить позицию':'Добавить позицию',body,f=>{
-  if(!f.name.trim())return 'Укажите тикер или название.';
-  const o={name:f.name.trim(),display:f.display||f.name.trim(),full:f.full,isin:f.isin,market:f.market,assetType:f.assetType,cat:f.cat=='Облигации'?1:0,cur:f.cur,qty:num(f.qty),cost:num(f.cost),price:num(f.price),yield:f.yield,pay:f.pay,fee:f.fee,maturity:f.maturity,risk:f.risk,date:f.date,url:f.url,sym:(f.sym||'').trim()};
-  if(i)Object.assign(i,o);else p.ins.push(Object.assign({id:uid()},o))})}
+  const nm=f.name.trim();if(!nm)return 'Укажите тикер.';
+  const isin=(f.isin||'').trim().toUpperCase();if(isin&&!(i&&String(i.isin).toUpperCase()==isin)&&!isinOk(isin))return 'ISIN указан неверно (12 символов с контрольной цифрой) — исправьте или оставьте поле пустым.';
+  const bond=f.cat=='Облигации';
+  const o={name:nm,display:f.display||nm,full:(f.full||'').trim(),isin:isin||isinLocal(nm),market:(f.market||'').trim()||mktAuto(nm,isin),cat:bond?1:0,cur:f.cur,qty:num(f.qty),cost:num(f.cost),price:num(f.price),pay:f.pay=='Не выплачивает'?'':f.pay,maturity:bond?f.maturity:'',risk:f.risk,date:f.date,url:f.url,sym:''};
+  if(!o.full)o.full=fullLocal(nm,i);if(!o.market)o.market=mktAuto(nm,o.isin);
+  let t=i;if(i)Object.assign(i,o);else{t=Object.assign({id:uid()},o);p.ins.push(t)}
+  if(!t.isin||!t.full)Promise.all([t.isin?'':isinRemote(nm),t.full?'':fullRemote(nm)]).then(r=>{let ch=0;if(r[0]&&!t.isin){t.isin=r[0];if(!t.market)t.market=mktAuto(nm,r[0]);ch=1}if(r[1]&&!t.full){t.full=r[1];ch=1}if(ch){save();draw()}})});
+ const F=$('#mf'),g=k=>F.querySelector('[name='+k+']'),rs=F.querySelector('#insres');
+ ['isin','full','market'].forEach(k=>{const e=g(k);e.addEventListener('input',()=>{e.dataset.m=e.value.trim()===''?'':'1';e.dataset.a=''})});
+ const put=(k,val)=>{const e=g(k);if(!val||e.dataset.m||(e.value.trim()&&e.dataset.a!='1'))return false;e.value=val;e.dataset.a='1';return true};
+ const mk=()=>{const e=g('market');if(e.dataset.m)return;const m=mktAuto(g('name').value,g('isin').value);if(m&&(!e.value.trim()||e.dataset.a=='1')){e.value=m;e.dataset.a='1'}};
+ const auto=()=>{const nm=g('name').value.trim();if(!nm)return;const L=isinLocal(nm),FL=fullLocal(nm,i);put('isin',L);put('full',FL);mk();
+  if(L&&FL)return;const ni=!g('isin').value.trim(),nf2=!g('full').value.trim();if(!ni&&!nf2)return;rs.textContent='Ищу данные эмитента…';
+  Promise.all([ni?isinRemote(nm):'',nf2?fullRemote(nm):'']).then(r=>{if(g('name').value.trim()!=nm)return;const a=put('isin',r[0]),b=put('full',r[1]);mk();rs.textContent=(a||b)?'Данные найдены в открытом источнике (Wikidata): проверьте.':'Автоматически найти не удалось — можно ввести вручную.'})};
+ g('name').addEventListener('change',auto);g('isin').addEventListener('change',mk);
+ g('cat').addEventListener('change',()=>{F.querySelector('#insmat').style.display=g('cat').value=='Облигации'?'block':'none'});
+ if(i&&(!i.isin||!i.full||!i.market))auto()}
 /* ---------- автообновление курсов ---------- */
 function ftxt(url,enc){const ac=new AbortController();const t=setTimeout(()=>ac.abort(),9000);
  return fetch(url,{signal:ac.signal,cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).then(b=>{clearTimeout(t);return new TextDecoder(enc||'utf-8').decode(b)},e=>{clearTimeout(t);throw e})}
