@@ -33,7 +33,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 .orow{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-top:1px solid #e3eaea;background:none;border-radius:0;padding:9px 0;font:inherit;color:inherit;margin:0}.orow:hover b{color:#1f7d66}.otiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-bottom:18px}.otiles>.otile{height:100%}
 .newtag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#dcefe8;color:#11754e;font-size:10px;font-weight:700;vertical-align:middle}.clk{cursor:pointer}.clk:hover td{background:#f4f9f7}.backbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin-right:10px;border-radius:50%;border:1px solid #d7e0e3;background:#fff;color:#19363b;font-size:20px;line-height:1;vertical-align:middle}.backbtn:active{background:#e8f0f1}.nav.subnav{padding-left:36px;font-size:13px}.nav .chev{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;font-size:22px;font-weight:500;line-height:1}.nav .chev:hover{background:rgba(0,0,0,.07)}.nav .chev svg{width:14px;height:14px;transition:transform .15s;transform:rotate(90deg)}.nav .chev.open svg{transform:rotate(-90deg)}dialog#lock{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#0f3d3a;color:#fff}dialog#lock::backdrop{background:#0f3d3a}.lkbox{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:6px}.lkbox h2{margin:8px 0 0;font-size:22px;color:#fff}.lksub{margin:0;min-height:20px;color:#b9d6d0;font-size:14px;text-align:center}.lkdots{display:flex;gap:14px;margin:18px 0 22px}.lkdots i{width:14px;height:14px;border-radius:50%;border:2px solid #b9d6d0}.lkdots i.on{background:#fff;border-color:#fff}.lkdots.shake{animation:lks .35s}@keyframes lks{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}.lkpad{display:grid;grid-template-columns:repeat(3,72px);gap:14px}.lkpad button{height:72px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:26px}.lkpad button:active{background:rgba(255,255,255,.3)}.lkpad button.lkb{background:none;display:flex;align-items:center;justify-content:center;padding:0}.lkpad button.lkb svg{width:38px;height:38px}.lkc{margin-top:18px;background:none;border:0;color:#b9d6d0;font-size:15px;padding:8px 16px}.ver{margin:12px 5px 0;font-size:11px;color:#90abaa}.mrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #edf1f1}.mrow input{width:auto}.mgrp{font-size:11px;letter-spacing:1px;color:#718487;margin:14px 0 2px;font-weight:650}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+.tile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.tedit{outline:2px dashed #136e5d;outline-offset:3px;border-radius:13px;position:relative}.tbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px}.tbanner{background:#e8f4ee;margin-bottom:6px}.thandle{font-size:26px;line-height:1;padding:2px 14px;cursor:grab;touch-action:none;color:#136e5d;user-select:none}.tbtns button{padding:4px 12px;margin-left:6px}.tdrag{opacity:.65;box-shadow:0 8px 24px #0003}.tedit .box button{pointer-events:none}.tedit .tbar button{pointer-events:auto}</style>
 </head>
 <body>
 <aside id="side"></aside>
@@ -43,7 +43,7 @@ dialog.brokerwide{width:min(850px,96vw)}.broker-actions{display:flex;gap:9px;fle
 <script>
 (function(){
 'use strict';
-const APP_VER='3.14.0';
+const APP_VER='3.15.0';
 const SRC_HTML='<!doctype html>\n'+document.documentElement.outerHTML+'\n</body>\n</html>\n';
 /* ---------- утилиты ---------- */
 const $=s=>document.querySelector(s);
@@ -445,6 +445,14 @@ function dbDonut(items,center,sub){
   if(f>=0.05){const m=(a+b)/2;h+='<text x="'+(110+84*Math.cos(m)).toFixed(1)+'" y="'+(114+84*Math.sin(m)).toFixed(1)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">'+nf(f*100,1)+'%</text>'}
   a=b});
  return '<svg class="dbd" viewBox="0 0 220 220">'+h+'<text x="110" y="104" text-anchor="middle" font-size="12" fill="#486367">'+esc(sub)+'</text><text x="110" y="124" text-anchor="middle" font-size="14" font-weight="700" fill="#19363b">'+esc(center)+'</text></svg>'}
+function dbClosed(p){const out=[];
+ p.ins.forEach(i=>{if(num(i.qty)>1e-9)return;let buy=0,get=0;
+  p.ops.forEach(o=>{if(o.name!=i.name)return;const c=o.cur||i.cur;
+   if(o.type=='Покупка')buy+=toU(p,num(o.amt)+num(o.fee),c);
+   else if(o.type=='Продажа')get+=toU(p,num(o.amt)-num(o.fee),c);
+   else if(o.type=='Погашение'||o.type=='Дивиденд'||o.type=='Купон')get+=toU(p,num(o.amt),c)});
+  if(buy>0)out.push({i:i,tk:i.name,inv:buy,val:get,pl:get-buy})});
+ out.sort((a,b)=>b.pl-a.pl);return out}
 function dbCharts(p){
  const rows=dbRows(p);if(!rows.length)return '';
  const tot=rows.reduce((s,r)=>s+r.val,0),inv=rows.reduce((s,r)=>s+r.inv,0),pl=tot-inv;
@@ -453,12 +461,15 @@ function dbCharts(p){
  if(items.length>DBPAL.length){const head=items.slice(0,DBPAL.length-1),rest=items.slice(DBPAL.length-1);head.push({label:'Прочие ('+rest.length+')',col:'#94a3b8',v:rest.reduce((s,x)=>s+x.v,0)});items=head}
  const mx=Math.max.apply(null,rows.map(r=>Math.max(r.inv,r.val)))||1,mp=Math.max.apply(null,rows.map(r=>Math.abs(pc(r.pl,r.inv))))||1;
  const noCost=rows.filter(r=>r.noCost).length;
- let h='<div class="box"><h2>Детальный состав портфеля</h2><p class="sub">позиций: '+rows.length+' · вложено '+show(p,inv)+' · оценка '+show(p,tot)+' · <b class="'+cl(pl)+'">'+sg(pl)+nf(Math.abs(pc(pl,inv)),1)+'%</b></p>'+
+ let h='\u0001<div class="box"><h2>Детальный состав портфеля</h2><p class="sub">позиций: '+rows.length+' · вложено '+show(p,inv)+' · оценка '+show(p,tot)+' · <b class="'+cl(pl)+'">'+sg(pl)+nf(Math.abs(pc(pl,inv)),1)+'%</b></p>'+
  (noCost?'<p class="hint">У позиций без средней цены покупки ('+noCost+') «вложено» принято равным текущей оценке, рост показан как 0. Добавьте покупки или правьте позицию.</p>':'')+'</div>';
- h+='<div class="box"><h2>1. Доля каждой бумаги, %</h2>'+dbDonut(items,show(p,tot),'Портфель')+items.map(x=>'<div class="dbl"><i style="background:'+x.col+'"></i><span class="n">'+esc(x.label)+'</span><b>'+nf(pc(x.v,tot),1)+'%</b><span class="m">'+show(p,x.v)+'</span></div>').join('')+'</div>';
- h+='<div class="box"><h2>2. Вложено и текущая оценка</h2><p class="sub">Серая полоса — вложено, цветная — сейчас</p>'+rows.map(r=>'<div class="dbb clk" data-act="editins" data-v="'+r.i.id+'"><div class="h"><b>'+esc(r.tk)+' <span class="muted">'+nf(r.q,4)+' шт.</span></b><span class="'+cl(r.pl)+'">'+sg(r.pl)+nf(Math.abs(pc(r.pl,r.inv)),1)+'%</span></div><div class="dbt"><i style="width:'+(r.inv/mx*100).toFixed(1)+'%;background:#9aa8bc"></i></div><div class="dbt"><i style="width:'+(r.val/mx*100).toFixed(1)+'%;background:'+r.col+'"></i></div><div class="dbc">Вложено '+show(p,r.inv)+' · сейчас <b>'+show(p,r.val)+'</b></div></div>').join('')+'</div>';
- h+='<div class="box"><h2>3. Рост и просадка</h2>'+rows.map(r=>{const x=pc(r.pl,r.inv),w=Math.abs(x)/mp*50;return '<div class="dbv clk" data-act="editins" data-v="'+r.i.id+'"><b>'+esc(r.tk)+'</b><div class="z"><i style="'+(x>=0?'left:50%;border-radius:0 4px 4px 0;background:#0f8a4b':'right:50%;border-radius:4px 0 0 4px;background:#d61f45')+';width:'+w.toFixed(1)+'%"></i></div><em class="'+cl(r.pl)+'">'+sg(x)+nf(Math.abs(x),1)+'%<br>'+sg(r.pl)+ab(r.pl)+'</em></div>'}).join('')+'</div>';
- h+='<div class="box"><h2>4. Детальная раскладка</h2>'+table(['Инструмент','Кол-во','Ср. цена','Цена','Доля','Вложено','Оценка','Рост / просадка','%'],rows.map(r=>tr(['<b>'+esc(r.tk)+'</b>',nf(r.q,4),money(r.cost,r.i.cur)+(r.noCost?'*':''),money(r.price,r.i.cur),nf(pc(r.val,tot),1)+'%',show(p,r.inv),show(p,r.val),'<span class="'+cl(r.pl)+'">'+sg(r.pl)+ab(r.pl)+'</span>','<span class="'+cl(r.pl)+'">'+sg(r.pl)+nf(Math.abs(pc(r.pl,r.inv)),1)+'%</span>'],'class="clk" data-act="editins" data-v="'+r.i.id+'"')).concat([tr(['<b>Итого</b>','','','','100%','<b>'+show(p,inv)+'</b>','<b>'+show(p,tot)+'</b>','<span class="'+cl(pl)+'">'+sg(pl)+ab(pl)+'</span>','<span class="'+cl(pl)+'">'+sg(pl)+nf(Math.abs(pc(pl,inv)),1)+'%</span>'])]))+(noCost?'<p class="hint">* средняя цена покупки неизвестна, принята текущая цена.</p>':'')+'</div>';
+ h+='\u0001<div class="box"><h2>Доля каждой бумаги, %</h2>'+dbDonut(items,show(p,tot),'Портфель')+items.map(x=>'<div class="dbl"><i style="background:'+x.col+'"></i><span class="n">'+esc(x.label)+'</span><b>'+nf(pc(x.v,tot),1)+'%</b><span class="m">'+show(p,x.v)+'</span></div>').join('')+'</div>';
+ h+='\u0001<div class="box"><h2>Вложено и текущая оценка</h2><p class="sub">Серая полоса — вложено, цветная — сейчас</p>'+rows.map(r=>'<div class="dbb clk" data-act="editins" data-v="'+r.i.id+'"><div class="h"><b>'+esc(r.tk)+' <span class="muted">'+nf(r.q,4)+' шт.</span></b><span class="'+cl(r.pl)+'">'+sg(r.pl)+nf(Math.abs(pc(r.pl,r.inv)),1)+'%</span></div><div class="dbt"><i style="width:'+(r.inv/mx*100).toFixed(1)+'%;background:#9aa8bc"></i></div><div class="dbt"><i style="width:'+(r.val/mx*100).toFixed(1)+'%;background:'+r.col+'"></i></div><div class="dbc">Вложено '+show(p,r.inv)+' · сейчас <b>'+show(p,r.val)+'</b></div></div>').join('')+'</div>';
+ const cr=dbClosed(p),mp2=Math.max(mp,Math.max.apply(null,cr.map(r=>Math.abs(pc(r.pl,r.inv))).concat([0])));
+ const gv=(r,m)=>{const x=pc(r.pl,r.inv),w=Math.min(50,Math.abs(x)/m*50);return '<div class="dbv clk" data-act="editins" data-v="'+r.i.id+'"><b>'+esc(r.tk)+'</b><div class="z"><i style="'+(x>=0?'left:50%;border-radius:0 4px 4px 0;background:#0f8a4b':'right:50%;border-radius:4px 0 0 4px;background:#d61f45')+';width:'+w.toFixed(1)+'%"></i></div><em class="'+cl(r.pl)+'">'+sg(x)+nf(Math.abs(x),1)+'%<br>'+sg(r.pl)+ab(r.pl)+'</em></div>'};
+ const cop=!!OPO.__rg;
+ h+='\u0001<div class="box"><h2>Рост и просадка</h2>'+rows.map(r=>gv(r,mp2)).join('')+(cr.length?'<div class="between clk" data-act="opgrp" data-v="__rg" style="cursor:pointer;margin-top:14px"><h3 style="margin:0">'+(cop?'−':'+')+' Закрытые позиции <small style="font-weight:400">('+cr.length+')</small></h3></div>'+(cop?'<p class="hint">Результат сделок и выплат по закрытым позициям.</p>'+cr.map(r=>gv(r,mp2)).join(''):''):'')+'</div>';
+ h+='\u0001<div class="box"><h2>Детальная раскладка</h2>'+table(['Инструмент','Кол-во','Ср. цена','Цена','Доля','Вложено','Оценка','Рост / просадка','%'],rows.map(r=>tr(['<b>'+esc(r.tk)+'</b>',nf(r.q,4),money(r.cost,r.i.cur)+(r.noCost?'*':''),money(r.price,r.i.cur),nf(pc(r.val,tot),1)+'%',show(p,r.inv),show(p,r.val),'<span class="'+cl(r.pl)+'">'+sg(r.pl)+ab(r.pl)+'</span>','<span class="'+cl(r.pl)+'">'+sg(r.pl)+nf(Math.abs(pc(r.pl,r.inv)),1)+'%</span>'],'class="clk" data-act="editins" data-v="'+r.i.id+'"')).concat([tr(['<b>Итого</b>','','','','100%','<b>'+show(p,inv)+'</b>','<b>'+show(p,tot)+'</b>','<span class="'+cl(pl)+'">'+sg(pl)+ab(pl)+'</span>','<span class="'+cl(pl)+'">'+sg(pl)+nf(Math.abs(pc(pl,inv)),1)+'%</span>'])]))+(noCost?'<p class="hint">* средняя цена покупки неизвестна, принята текущая цена.</p>':'')+'</div>';
  return h}
 function pgPortfolioList(){
  const p0=P(),pc=S.pf.map(q=>calc(q)),tot=pc.reduce((t,c)=>t+c.act,0);
@@ -560,6 +571,15 @@ function dynBox(p){
   line2('Прирост / убыток',sg(c.gain)+show(p,Math.abs(c.gain))+' ('+sg(c.gp)+nf(Math.abs(c.gp),1)+'%)',cl(c.gain))+
   line2('в т. ч. изменение цен и курсов',sg(c.price)+show(p,Math.abs(c.price))+' ('+sg(c.pp)+nf(Math.abs(c.pp),1)+'%)',cl(c.price))+
   line2('в т. ч. дивиденды и купоны',show(p,c.div))+'</div>'}
+const TILES=['dyn','struct','dbh','d1','d2','d3','d4','pos','ops'];
+let PFEDIT=false;
+function tileOrder(){const o=(S.tileOrder||[]).filter(x=>TILES.includes(x));TILES.forEach(x=>{if(!o.includes(x))o.push(x)});return o}
+function pfTiles(list){const m={};
+ list.forEach(([id,h])=>{if(id=='dbc'){const parts=String(h).split('\u0001').filter(Boolean),ids=['dbh','d1','d2','d3','d4'];parts.forEach((x,k)=>{m[ids[k]]=x})}else m[id]=h});
+ const ord=tileOrder().filter(x=>m[x]);
+ const bar=(id,k,n)=>'<div class="tbar"><span class="thandle" data-handle="1" title="Перетащить">⠿</span><span class="tbtns"><button type="button" data-act="tmove" data-v="'+id+':-1"'+(k==0?' disabled':'')+'>▲</button><button type="button" data-act="tmove" data-v="'+id+':1"'+(k==n-1?' disabled':'')+'>▼</button></span></div>';
+ return '<div class="stack" id="tiles">'+(PFEDIT?'<div class="box tbar tbanner"><span>Режим перестановки: перетащите ⠿ или нажимайте ▲ ▼</span><span><button type="button" data-act="tdef">Сбросить</button> <button type="button" class="accent" data-act="tdone">Готово</button></span></div>':'')+
+ ord.map((id,k)=>'<div class="tile'+(PFEDIT?' tedit':'')+'" data-tile="'+id+'">'+(PFEDIT?bar(id,k,ord.length):'')+m[id]+'</div>').join('')+'</div>'}
 function pgPortfolioOne(){
  const p=P(),dc=dcur(p);
  const insRow=i=>tr([esc(i.display||i.name)+NEW(i),nf(i.qty,4),money(i.price,i.cur),show(p,toU(p,i.qty*i.price,i.cur))+' <button class="textbtn" data-act="editins" data-v="'+i.id+'">Изменить</button>']);
@@ -567,11 +587,8 @@ function pgPortfolioOne(){
  const ops=opSorted(p.ops).map(opRow),gv=S.opView!='date';
  const cashBox='<div class="cashrow">'+['USD','KZT','RUB'].map(c=>'<div class="box"><small>Свободные средства '+c+'</small><div class="balance-value">'+money(p.cash[c]||0,c)+'</div></div>').join('')+'</div>';
  return head('Портфель','Позиции, денежные остатки и целевые доли',pills(p))+cashBox+
- '<div class="stack">'+dynBox(p)+'<div class="box"><div class="between"><h2>Фактическая и целевая структура</h2><button data-act="alloc">Изменить цель</button></div>'+structTable(p)+'</div>'+
- dbCharts(p)+
- '<div class="box"><div class="between"><h2>Мои позиции</h2><button data-act="addins">'+ic('plus')+'Позиция</button></div>'+(rows.length?table(['Инструмент','Количество','Цена','Стоимость'],rows):'<div class="empty">'+(crows.length?'Открытых позиций нет.':'Позиций пока нет.')+'</div>')+
-  (crows.length?'<div class="between clk" data-act="opgrp" data-v="__closed" style="cursor:pointer;margin-top:14px"><h3 style="margin:0">'+(cop?'−':'+')+' Закрытые позиции <small style="font-weight:400">('+crows.length+')</small></h3></div>'+(cop?table(['Инструмент','Количество','Цена','Стоимость'],crows):''):'')+'</div>'+
- '<div class="box"><div class="between"><h2>Операции</h2><span class="rowbtns"><button data-act="opview" data-v="grp"'+(gv?' class="accent"':'')+'>По эмитентам</button><button data-act="opview" data-v="date"'+(gv?'':' class="accent"')+'>По дате</button></span></div>'+(ops.length?(gv?opsGrouped(p):table(['Дата','Инструмент','Операция','Сумма','Статус'],ops)):'<div class="empty">Операций пока нет.</div>')+'</div></div>'}
+ pfTiles([['dyn',dynBox(p)],['struct','<div class="box"><div class="between"><h2>Фактическая и целевая структура</h2><button data-act="alloc">Изменить цель</button></div>'+structTable(p)+'</div>'],['dbc',dbCharts(p)],['pos','<div class="box"><div class="between"><h2>Мои позиции</h2><button data-act="addins">'+ic('plus')+'Позиция</button></div>'+(rows.length?table(['Инструмент','Количество','Цена','Стоимость'],rows):'<div class="empty">'+(crows.length?'Открытых позиций нет.':'Позиций пока нет.')+'</div>')+
+  (crows.length?'<div class="between clk" data-act="opgrp" data-v="__closed" style="cursor:pointer;margin-top:14px"><h3 style="margin:0">'+(cop?'−':'+')+' Закрытые позиции <small style="font-weight:400">('+crows.length+')</small></h3></div>'+(cop?table(['Инструмент','Количество','Цена','Стоимость'],crows):''):'')+'</div>'],['ops','<div class="box"><div class="between"><h2>Операции</h2><span class="rowbtns"><button data-act="opview" data-v="grp"'+(gv?' class="accent"':'')+'>По эмитентам</button><button data-act="opview" data-v="date"'+(gv?'':' class="accent"')+'>По дате</button></span></div>'+(ops.length?(gv?opsGrouped(p):table(['Дата','Инструмент','Операция','Сумма','Статус'],ops)):'<div class="empty">Операций пока нет.</div>')+'</div>']])}
 
 function insCard(i){
  const r=(a,b)=>'<div class="pair"><span>'+a+'</span><b>'+b+'</b></div>';
@@ -783,7 +800,7 @@ function pgRent(){
 const PAGES={0:pgOverview,1:pgPortfolio,2:pgInstruments,3:pgCalendar,4:pgScen,5:pgMortgage,6:()=>pgNotes('journal','Журнал решений','Решения и изменения инвестиционной стратегии','Записи'),7:()=>pgNotes('notes','Наблюдения','История событий и источников','События'),8:pgSources,9:()=>pgLoan('credit'),10:()=>pgLoan('installment'),11:()=>pgLoan('auto'),12:pgDebts,13:pgConv,14:pgSettings,17:pgSafe,18:pgDeposits,15:pgDividends,16:pgRent};
 function draw(){renderSide();renderTop();$('#app').innerHTML=PAGES[S.page]();fmtAll($('#app'));document.body.classList.remove('menu')}
 let PFV=false,DV=null;
-window.go=function(n){if(n==1)PFV=false;if(n==18)DV=null;const nv=NAV.find(x=>x[0]==n),par=nv&&nv[3];if(par){S.subOpen=S.subOpen||[];if(!S.subOpen.includes(par))S.subOpen.push(par)}S.page=n;save();draw();window.scrollTo(0,0)};
+window.go=function(n){PFEDIT=false;if(n==1)PFV=false;if(n==18)DV=null;const nv=NAV.find(x=>x[0]==n),par=nv&&nv[3];if(par){S.subOpen=S.subOpen||[];if(!S.subOpen.includes(par))S.subOpen.push(par)}S.page=n;save();draw();window.scrollTo(0,0)};
 window.accounts=function(){
  modal('Портфели','<div class="stack">'+S.pf.map((q,i)=>'<div class="between"><b>'+esc(q.name)+(i==S.pi?' <span class="chip">Текущий</span>':'')+'</b>'+(i==S.pi?'':'<button data-act="pick" data-v="'+i+'">Выбрать</button>')+'</div>').join('')+'<button data-act="newpf">'+ic('plus')+'Новый портфель</button></div>',null)};
 
@@ -1354,6 +1371,28 @@ function brokerModal(i){
   msg.style.color='#126f60';msg.style.whiteSpace='pre-wrap';msg.textContent=r;save();draw();e.target.value=''})}
 
 /* ---------- события ---------- */
+(function(){
+ let tm=null,sx=0,sy=0,ign=0,drag=null;
+ const stop=()=>{if(tm){clearTimeout(tm);tm=null}};
+ document.addEventListener('pointerdown',e=>{
+  const h=e.target.closest('[data-handle]');
+  if(PFEDIT&&h){const el=h.closest('.tile');if(!el)return;drag=el;el.classList.add('tdrag');try{h.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();return}
+  if(PFEDIT||S.page!=1||!PFV)return;
+  const t=e.target.closest('.tile');if(!t||e.target.closest('input,select,textarea'))return;
+  sx=e.clientX;sy=e.clientY;stop();
+  tm=setTimeout(()=>{tm=null;PFEDIT=true;ign=Date.now()+60000;try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}const y=window.scrollY;draw();window.scrollTo(0,y)},550)});
+ document.addEventListener('pointermove',e=>{
+  if(tm&&(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10))stop();
+  if(drag){const c=$('#tiles');const els=Array.from(c.querySelectorAll('.tile'));
+   for(const o of els){if(o===drag)continue;const r=o.getBoundingClientRect();if(e.clientY>r.top&&e.clientY<r.bottom){const mid=r.top+r.height/2;if(e.clientY<mid)c.insertBefore(drag,o);else c.insertBefore(drag,o.nextSibling);break}}
+   const ed=60;if(e.clientY<ed)window.scrollBy(0,-12);else if(e.clientY>innerHeight-ed)window.scrollBy(0,12)}});
+ const end=()=>{stop();if(ign>Date.now()+1000)ign=Date.now()+350;if(drag){const o=Array.from($('#tiles').querySelectorAll('.tile')).map(x=>x.dataset.tile);drag.classList.remove('tdrag');drag=null;S.tileOrder=o;save();draw()}};
+ document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+ document.addEventListener('contextmenu',e=>{if(e.target.closest('.tile'))e.preventDefault()});
+ document.addEventListener('click',e=>{if(Date.now()<ign){e.preventDefault();e.stopPropagation();return}
+  if(PFEDIT&&e.target.closest('#app')&&!e.target.closest('.tbar')){e.preventDefault();e.stopPropagation()}},true);
+ window.pfEditOff=()=>{PFEDIT=false}
+})();
 document.addEventListener('click',e=>{
  const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,v=t.dataset.v;const p=P();
  if(t.tagName=='SELECT'||t.tagName=='INPUT'&&t.type!='checkbox')return;
@@ -1440,6 +1479,9 @@ document.addEventListener('click',e=>{
  case 'pxtoggle':S.px=S.px||{};S.px.auto=S.px.auto===false;save();draw();if(S.px.auto)refreshPrices(true);break;
  case 'opview':S.opView=v;save();draw();break;
  case 'opgrp':OPO[v]=!OPO[v];draw();break;
+ case 'tmove':{const o=tileOrder(),[id,d]=v.split(':'),k=o.indexOf(id),n=k+(+d);if(k>=0&&n>=0&&n<o.length){o.splice(k,1);o.splice(n,0,id);S.tileOrder=o;save();draw()}break}
+ case 'tdone':PFEDIT=false;draw();break;
+ case 'tdef':S.tileOrder=null;save();draw();break;
  case 'report':jsonModal('Отчёты и экспорт · '+S.pf[+v].name,csvOps(S.pf[+v]),'Операции портфеля в CSV (разделитель «;»).');break;
  case 'copyjt':{const x=$('#jt');x.select();try{navigator.clipboard.writeText(x.value).then(()=>toast('Скопировано'),()=>toast('Выделено — нажмите Ctrl+C'))}catch(er){toast('Выделено — нажмите Ctrl+C')}break}
  }
